@@ -1,0 +1,20 @@
+{
+  "map_id": "demo_grid_9021d8267c07",
+  "map_name": "demo_grid",
+  "generation_conditions": {
+    "generator": "generate_random_map",
+    "width": 5,
+    "height": 3,
+    "obstacle_ratio": 0.0,
+    "seed": 42,
+    "ensure_connected": true,
+    "connectivity": 4,
+    "min_free_cells": 2,
+    "max_attempts": 500
+  },
+  "map_fingerprint": "f4a0fb8f4ad1ab880e4d7c981b7c1e7583501da24e2d6edede95a254ba934eab",
+  "width": 5,
+  "height": 3,
+  "free_cell_count": 15,
+  "blocked_cell_count": 0
+}

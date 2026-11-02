@@ -1,1 +1,506 @@
-"""Simulation orchestration placeholder."""
+"""Synchronous dual-agent simulation engine."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import hashlib
+import json
+import time
+from numbers import Integral
+from typing import Any, Callable
+
+from maps.base_map import Position
+from maps.grid_map import GridMap
+from simulation.agent import Agent
+from simulation.environment import Environment
+from simulation.movement import normalize_action, resolve_joint_actions
+from simulation.records import (
+    Action,
+    LocalObservation,
+    SimulationStatus,
+    SimulationSummary,
+    StepRecord,
+)
+from simulation.rendezvous import check_rendezvous, determine_status, manhattan_distance
+from simulation.position_validator import validate_start_positions
+
+
+StepCallback = Callable[["Simulator", StepRecord], None]
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _map_fingerprint(grid_map: GridMap) -> str:
+    header = f"{grid_map.width}x{grid_map.height}:".encode("ascii")
+    return hashlib.sha256(header + grid_map.grid.tobytes(order="C")).hexdigest()
+
+
+def _algorithm_name(algorithm: Any) -> str:
+    value = getattr(algorithm, "name", None)
+    if isinstance(value, str) and value.strip():
+        return value.strip()
+    return algorithm.__class__.__name__
+
+
+class Simulator:
+    """Run two independent policies against one hidden ground-truth map.
+
+    Each policy receives an immutable AgentObservation containing only that
+    agent's own position, local observation, and private memory. The simulator
+    collects both actions before resolving either action, which implements
+    synchronous decision and execution semantics.
+    """
+
+    MODEL_VERSION = "1.0"
+
+    def __init__(
+        self,
+        grid_map: GridMap,
+        start_a: Position,
+        start_b: Position,
+        algorithm_a: Any,
+        algorithm_b: Any,
+        *,
+        max_steps: int = 1000,
+        map_source: str = "unknown",
+        map_id: str | None = None,
+        scenario_id: str | None = None,
+        experiment_name: str | None = None,
+        algorithm_seed: int | None = None,
+        scenario_metadata: dict[str, Any] | None = None,
+        recorder: Any | None = None,
+    ) -> None:
+        if isinstance(max_steps, bool) or not isinstance(max_steps, Integral) or max_steps < 0:
+            raise ValueError("max_steps must be a non-negative integer.")
+        if algorithm_seed is not None and (
+            isinstance(algorithm_seed, bool)
+            or not isinstance(algorithm_seed, Integral)
+            or algorithm_seed < 0
+        ):
+            raise ValueError("algorithm_seed must be a non-negative integer or None.")
+        if algorithm_a is None or algorithm_b is None:
+            raise ValueError("Both algorithm_a and algorithm_b must be provided.")
+        if algorithm_a is algorithm_b:
+            raise ValueError(
+                "Use two separate strategy instances so their internal states cannot be shared."
+            )
+
+        validate_start_positions(
+            grid_map,
+            start_a,
+            start_b,
+            require_distinct=False,
+            require_same_component=False,
+            connectivity=4,
+        )
+
+        # Freeze a private map copy so the environment remains static even if
+        # the caller later edits or reuses the original GridMap object.
+        self.grid_map = GridMap(
+            grid=grid_map.grid.copy(),
+            metadata=dict(grid_map.metadata),
+            source_path=grid_map.source_path,
+        )
+        self.grid_map.grid.setflags(write=False)
+        self.environment = Environment(
+            self.grid_map,
+            map_source=map_source,
+            map_id=map_id,
+        )
+        self.start_a = (int(start_a[0]), int(start_a[1]))
+        self.start_b = (int(start_b[0]), int(start_b[1]))
+        self.algorithm_a = algorithm_a
+        self.algorithm_b = algorithm_b
+        self.max_steps = int(max_steps)
+        self.algorithm_seed = None if algorithm_seed is None else int(algorithm_seed)
+        self.scenario_id = scenario_id
+        self.experiment_name = experiment_name or map_id or "unnamed_experiment"
+        self.scenario_metadata = dict(scenario_metadata or {})
+        self.recorder = recorder
+
+        self.agent_a: Agent | None = None
+        self.agent_b: Agent | None = None
+        self.status = SimulationStatus.RUNNING
+        self.step_count = 0
+        self.step_records: list[StepRecord] = []
+        self.initial_distance = manhattan_distance(self.start_a, self.start_b)
+        self.started_at: str | None = None
+        self.finished_at: str | None = None
+        self._start_monotonic: float | None = None
+        self._elapsed_seconds = 0.0
+        self._initialized = False
+        self._finalized = False
+        self._summary: SimulationSummary | None = None
+
+    @classmethod
+    def from_scenario(
+        cls,
+        grid_map: GridMap,
+        scenario: Any,
+        algorithm_a: Any,
+        algorithm_b: Any,
+        **kwargs: Any,
+    ) -> "Simulator":
+        """Create a simulator from a saved ExperimentScenario.
+
+        The map dimensions and normalized SHA-256 fingerprint are checked so
+        that a scenario cannot accidentally be run against changed map data.
+        """
+        if scenario.map_width != grid_map.width or scenario.map_height != grid_map.height:
+            raise ValueError("Scenario dimensions do not match the supplied map.")
+        if scenario.connectivity != 4:
+            raise ValueError("The V1.0 rendezvous model requires four-connected scenarios.")
+        if scenario.map_fingerprint != _map_fingerprint(grid_map):
+            raise ValueError("Scenario map fingerprint does not match the supplied map.")
+
+        return cls(
+            grid_map,
+            scenario.agent_a_start,
+            scenario.agent_b_start,
+            algorithm_a,
+            algorithm_b,
+            map_source=scenario.map_source,
+            map_id=scenario.map_id,
+            scenario_id=scenario.scenario_id,
+            scenario_metadata=scenario.to_dict(),
+            **kwargs,
+        )
+
+    @property
+    def is_terminal(self) -> bool:
+        return self.status.is_terminal
+
+    @property
+    def current_distance(self) -> int:
+        if self.agent_a is None or self.agent_b is None:
+            return self.initial_distance
+        return manhattan_distance(self.agent_a.position, self.agent_b.position)
+
+    @staticmethod
+    def _algorithm_config(algorithm: Any) -> dict[str, Any]:
+        getter = getattr(algorithm, "get_config", None)
+        if not callable(getter):
+            return {}
+        config = getter()
+        payload = dict(config) if isinstance(config, dict) else {"value": repr(config)}
+        try:
+            json.dumps(payload, allow_nan=False)
+        except (TypeError, ValueError):
+            return {"repr": repr(payload)}
+        return payload
+
+    def _run_metadata(self) -> dict[str, Any]:
+        seed_a = self.algorithm_seed
+        seed_b = None if self.algorithm_seed is None else self.algorithm_seed + 1
+        metadata = {
+            "model_version": self.MODEL_VERSION,
+            "experiment_name": self.experiment_name,
+            "map_source": self.environment.map_source,
+            "map_id": self.environment.map_id,
+            "map_fingerprint": _map_fingerprint(self.grid_map),
+            "map_width": self.grid_map.width,
+            "map_height": self.grid_map.height,
+            "map_free_cells": self.grid_map.free_cell_count,
+            "scenario_id": self.scenario_id,
+            "scenario": self.scenario_metadata,
+            "agent_a_start": list(self.start_a),
+            "agent_b_start": list(self.start_b),
+            "initial_distance": self.initial_distance,
+            "algorithm_a": _algorithm_name(self.algorithm_a),
+            "algorithm_b": _algorithm_name(self.algorithm_b),
+            "algorithm_seed": self.algorithm_seed,
+            "agent_a_algorithm_seed": seed_a,
+            "agent_b_algorithm_seed": seed_b,
+            "algorithm_a_config": self._algorithm_config(self.algorithm_a),
+            "algorithm_b_config": self._algorithm_config(self.algorithm_b),
+            "max_steps": self.max_steps,
+            "model_assumptions": {
+                "movement": "four-neighbor",
+                "observation": "center plus orthogonal neighbors (five cells)",
+                "boundary_observable": True,
+                "obstacles_observable": True,
+                "decision_execution": "synchronous",
+                "rendezvous": "same cell or Manhattan distance one",
+                "communication": False,
+            },
+        }
+        metadata["experiment_conditions"] = {
+            key: metadata[key]
+            for key in (
+                "model_version", "map_source", "map_id", "map_fingerprint",
+                "map_width", "map_height", "scenario", "agent_a_start",
+                "agent_b_start", "algorithm_a", "algorithm_b", "algorithm_seed",
+                "agent_a_algorithm_seed", "agent_b_algorithm_seed",
+                "algorithm_a_config", "algorithm_b_config", "max_steps",
+                "model_assumptions",
+            )
+        }
+        return metadata
+
+    def _reset_algorithms(self) -> None:
+        seed_a = self.algorithm_seed
+        seed_b = None if self.algorithm_seed is None else self.algorithm_seed + 1
+        for algorithm, seed in ((self.algorithm_a, seed_a), (self.algorithm_b, seed_b)):
+            reset = getattr(algorithm, "reset", None)
+            if callable(reset):
+                reset(seed=seed)
+
+    def initialize(self) -> StepRecord:
+        """Initialize private memories and create the step-zero record."""
+        if self._initialized:
+            return self.step_records[0]
+
+        self._start_monotonic = time.perf_counter()
+        self.started_at = _utc_now()
+        self._reset_algorithms()
+
+        self.agent_a = Agent("A", self.start_a)
+        self.agent_b = Agent("B", self.start_b)
+
+        observation_a = self.environment.observe(
+            self.agent_a.position, observer_id="A", step=0
+        )
+        observation_b = self.environment.observe(
+            self.agent_b.position, observer_id="B", step=0
+        )
+        self.agent_a.update_observation(observation_a)
+        self.agent_b.update_observation(observation_b)
+
+        self.status = determine_status(
+            self.environment,
+            self.agent_a.position,
+            self.agent_b.position,
+            steps=0,
+            max_steps=self.max_steps,
+        )
+
+        if self.recorder is not None:
+            self.recorder.start(self.grid_map, self._run_metadata())
+
+        initial_record = StepRecord(
+            step=0,
+            position_a_before=self.start_a,
+            position_b_before=self.start_b,
+            action_a=None,
+            action_b=None,
+            result_a=None,
+            result_b=None,
+            position_a_after=self.start_a,
+            position_b_after=self.start_b,
+            observation_a_before=observation_a,
+            observation_b_before=observation_b,
+            observation_a_after=observation_a,
+            observation_b_after=observation_b,
+            manhattan_distance=self.initial_distance,
+            status=self.status,
+            event=self._status_event(self.status, initial=True),
+        )
+        self.step_records.append(initial_record)
+        if self.recorder is not None:
+            self.recorder.record_step(initial_record)
+
+        self._initialized = True
+        if self.status.is_terminal:
+            self._finalize()
+        return initial_record
+
+    @staticmethod
+    def _status_event(status: SimulationStatus, *, initial: bool = False) -> str | None:
+        prefix = "initial_" if initial else ""
+        mapping = {
+            SimulationStatus.SUCCESS_SAME_CELL: "same_cell_rendezvous",
+            SimulationStatus.SUCCESS_ADJACENT: "adjacent_rendezvous",
+            SimulationStatus.UNREACHABLE: "unreachable_components",
+            SimulationStatus.TIMEOUT: "step_limit_reached",
+        }
+        event = mapping.get(status)
+        return f"{prefix}{event}" if event else None
+
+    @staticmethod
+    def _select_action(algorithm: Any, observation: Any) -> Action:
+        selector = getattr(algorithm, "select_action", None)
+        if callable(selector):
+            selected = selector(observation)
+        elif callable(algorithm):
+            selected = algorithm(observation)
+        else:
+            raise TypeError(
+                "An algorithm must implement select_action(observation) or be callable."
+            )
+        return normalize_action(selected)
+
+    def step(self) -> StepRecord | None:
+        """Execute one synchronous joint-action time step.
+
+        Returns None when the simulation is already terminal. Calling step()
+        before initialize() initializes the simulation automatically.
+        """
+        if not self._initialized:
+            self.initialize()
+        if self.status.is_terminal:
+            return None
+
+        assert self.agent_a is not None and self.agent_b is not None
+        before_a = self.agent_a.position
+        before_b = self.agent_b.position
+        observation_a_before = self.agent_a.latest_observation
+        observation_b_before = self.agent_b.latest_observation
+        assert observation_a_before is not None and observation_b_before is not None
+
+        # Both immutable decision snapshots are created before either policy runs.
+        decision_a = self.agent_a.decision_view(self.step_count)
+        decision_b = self.agent_b.decision_view(self.step_count)
+        action_a = self._select_action(self.algorithm_a, decision_a)
+        action_b = self._select_action(self.algorithm_b, decision_b)
+
+        # Resolve both against the same pre-step positions, then update both agents.
+        result_a, result_b = resolve_joint_actions(
+            self.environment, before_a, action_a, before_b, action_b
+        )
+        self.agent_a.apply_action_result(result_a)
+        self.agent_b.apply_action_result(result_b)
+
+        next_step = self.step_count + 1
+        observation_a_after = self.environment.observe(
+            self.agent_a.position, observer_id="A", step=next_step
+        )
+        observation_b_after = self.environment.observe(
+            self.agent_b.position, observer_id="B", step=next_step
+        )
+        self.agent_a.update_observation(observation_a_after)
+        self.agent_b.update_observation(observation_b_after)
+
+        self.step_count = next_step
+        # Initial static connectivity is checked once in initialize(). Since the
+        # map is static and legal moves stay within a connected component, it
+        # cannot change during this run. Only rendezvous and timeout need checks here.
+        rendezvous_status = check_rendezvous(
+            self.agent_a.position, self.agent_b.position
+        )
+        if rendezvous_status is not None:
+            self.status = rendezvous_status
+        elif self.step_count >= self.max_steps:
+            self.status = SimulationStatus.TIMEOUT
+        else:
+            self.status = SimulationStatus.RUNNING
+
+        event = self._status_event(self.status)
+        if event is None and result_a.target == result_b.target:
+            if result_a.final_position == result_b.final_position:
+                event = "shared_target_cell"
+
+        record = StepRecord(
+            step=self.step_count,
+            position_a_before=before_a,
+            position_b_before=before_b,
+            action_a=action_a,
+            action_b=action_b,
+            result_a=result_a,
+            result_b=result_b,
+            position_a_after=self.agent_a.position,
+            position_b_after=self.agent_b.position,
+            observation_a_before=observation_a_before,
+            observation_b_before=observation_b_before,
+            observation_a_after=observation_a_after,
+            observation_b_after=observation_b_after,
+            manhattan_distance=manhattan_distance(
+                self.agent_a.position, self.agent_b.position
+            ),
+            status=self.status,
+            event=event,
+        )
+        self.step_records.append(record)
+        if self.recorder is not None:
+            self.recorder.record_step(record)
+
+        if self.status.is_terminal:
+            self._finalize()
+        return record
+
+    def run(self, *, on_step: StepCallback | None = None) -> SimulationSummary:
+        """Run until success, static unreachability, or the configured step limit.
+
+        The callback receives (simulator, step_record), including step zero.
+        Use initialize() and step() directly for manual single-step debugging.
+        """
+        initial_record = self.initialize()
+        if on_step is not None and len(self.step_records) == 1:
+            on_step(self, initial_record)
+
+        while not self.status.is_terminal:
+            record = self.step()
+            if record is not None and on_step is not None:
+                on_step(self, record)
+
+        self._finalize()
+        assert self._summary is not None
+        return self._summary
+
+    def iter_history(self):
+        """Iterate over immutable records for history replay."""
+        return iter(tuple(self.step_records))
+
+    def summary(self) -> SimulationSummary:
+        if not self._initialized:
+            raise RuntimeError("Initialize or run the simulator before requesting a summary.")
+        if self._summary is not None:
+            return self._summary
+        assert self.agent_a is not None and self.agent_b is not None
+        elapsed = (
+            time.perf_counter() - self._start_monotonic
+            if self._start_monotonic is not None else 0.0
+        )
+        now = _utc_now()
+        free_cells = self.grid_map.free_cell_count
+        return SimulationSummary(
+            status=self.status,
+            success=self.status.is_success,
+            steps=self.step_count,
+            max_steps=self.max_steps,
+            initial_distance=self.initial_distance,
+            final_distance=manhattan_distance(
+                self.agent_a.position, self.agent_b.position
+            ),
+            map_width=self.grid_map.width,
+            map_height=self.grid_map.height,
+            map_free_cells=free_cells,
+            elapsed_seconds=elapsed,
+            started_at=self.started_at or now,
+            finished_at=self.finished_at or now,
+            agent_a=self.agent_a.statistics(free_cells),
+            agent_b=self.agent_b.statistics(free_cells),
+        )
+
+    def _finalize(self) -> None:
+        if self._finalized or not self._initialized:
+            return
+        assert self.agent_a is not None and self.agent_b is not None
+        self._elapsed_seconds = (
+            time.perf_counter() - self._start_monotonic
+            if self._start_monotonic is not None else 0.0
+        )
+        self.finished_at = _utc_now()
+        free_cells = self.grid_map.free_cell_count
+        self._summary = SimulationSummary(
+            status=self.status,
+            success=self.status.is_success,
+            steps=self.step_count,
+            max_steps=self.max_steps,
+            initial_distance=self.initial_distance,
+            final_distance=manhattan_distance(
+                self.agent_a.position, self.agent_b.position
+            ),
+            map_width=self.grid_map.width,
+            map_height=self.grid_map.height,
+            map_free_cells=free_cells,
+            elapsed_seconds=self._elapsed_seconds,
+            started_at=self.started_at or self.finished_at,
+            finished_at=self.finished_at,
+            agent_a=self.agent_a.statistics(free_cells),
+            agent_b=self.agent_b.statistics(free_cells),
+        )
+        if self.recorder is not None:
+            self.recorder.finalize(self._summary, self.step_records)
+        self._finalized = True

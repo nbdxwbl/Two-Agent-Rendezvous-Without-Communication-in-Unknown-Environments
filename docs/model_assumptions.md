@@ -1,3 +1,82 @@
-# Model Assumptions
+# Formal Model Assumptions — Version 1.0
 
-Record the unknown-environment, no-communication, observation, movement, and rendezvous assumptions here.
+Project: Dual-Agent Rendezvous in Unknown Environments Without Communication
+
+This document records the confirmed simulation rules. The simulator is the authoritative implementation of these assumptions.
+
+## 1. Environment
+
+- The environment is a static two-dimensional binary occupancy grid.
+- Coordinates are `(x, y)`, with the origin at the top-left; `x` increases rightward and `y` increases downward.
+- Ground-truth map values are `0` for traversable cells and `1` for obstacles.
+- Movement and static connectivity use four-neighbor adjacency only.
+- The environment owns a private read-only copy of the complete map. Strategy objects are never passed the environment or the ground-truth `GridMap`.
+
+## 2. Agents and private memory
+
+- There are two agents, A and B.
+- Each agent maintains its own current position, known-cell map, visited-cell set, visit counts, trajectory, action history, and observation history.
+- The two private memories are separate objects and are never merged.
+- A strategy receives only an immutable `AgentObservation` for its own agent. A and B must be supplied as separate strategy instances so policy-local state cannot be shared. It contains that agent's position, known cells, visited cells, visit counts, own trajectory, and latest local observation.
+- No opponent position, opponent memory, message channel, or full-map object is included in the strategy input.
+- The simulator may inspect both positions for global rendezvous evaluation. This evaluation is not exposed to either strategy.
+
+## 3. Local observation
+
+- Observation consists of exactly five coordinates: the current cell and its up, right, down, and left neighbors.
+- Diagonal cells are not observed.
+- The center cell and in-bounds neighbors are classified as `FREE` or `OBSTACLE` using the ground-truth map.
+- A coordinate outside the map is immediately classified as `BOUNDARY`. Agents do not need to attempt an outward move to discover the boundary.
+- Boundary markers are stored as virtual out-of-bounds coordinates in the private known-cell map; they are not cells in the ground-truth grid.
+- Initial observation occurs at step 0. A new observation is made after every joint action, including wait and blocked actions.
+- Unknown coordinates remain absent from the known-cell map and are treated as `UNKNOWN` by consumers.
+
+## 4. Actions and synchronous execution
+
+The action set is `UP`, `DOWN`, `LEFT`, `RIGHT`, and `WAIT`.
+
+For every time step:
+
+1. Both strategies receive decision snapshots created from the same pre-step state.
+2. Both actions are collected before either position is changed.
+3. Both actions are checked against static map boundaries and obstacles.
+4. Legal movements are applied atomically to produce the joint post-step state.
+5. Both agents receive their new local observations and update their own memories.
+6. Rendezvous and termination conditions are evaluated.
+
+- A move into an obstacle is blocked; the agent remains in place and the action is recorded as `BLOCKED_OBSTACLE`.
+- A move beyond the map boundary is blocked; the agent remains in place and the action is recorded as `BLOCKED_BOUNDARY`.
+- `WAIT` leaves the agent in place and is recorded separately from a blocked action.
+- Agents do not treat the other agent as a terrain obstacle. The simulator does not perform turn-based collision avoidance.
+- If both agents legally move to the same free target cell, they occupy the same cell and rendezvous succeeds.
+- After the joint transition, the final positions are checked. If one agent moves into a cell vacated by the other, the normal same-cell/adjacency test is applied to the resulting positions.
+
+## 5. Rendezvous and termination
+
+Manhattan distance is used:
+
+`d(A, B) = abs(x_A - x_B) + abs(y_A - y_B)`
+
+- `d = 0`: `SUCCESS_SAME_CELL`.
+- `d = 1`: `SUCCESS_ADJACENT`.
+- `d > 1`: not yet rendezvoused.
+- Initial same-cell or adjacent configurations succeed at step 0.
+- Static reachability is checked using four-neighbor connectivity. If the two valid start cells are in different connected components, the run terminates immediately as `UNREACHABLE`.
+- `max_steps` is a per-run, non-negative integer configuration. If the limit is reached without rendezvous, the run terminates as `TIMEOUT`.
+- Terminal priority is rendezvous, then static unreachability, then timeout.
+
+## 6. Run records and reproducibility
+
+- A scenario stores reusable initial conditions; a run stores one actual execution of a scenario/policy pair.
+- New experiment results are identified by a human-readable `experiment_name` and a deterministic `condition_fingerprint`; no sequential `RUN_######` identifier is assigned.
+- The result folder contains experiment metadata, a normalized map snapshot, step-by-step JSONL records, a trajectory CSV, and a final summary.
+- Re-running the same experiment name with exactly the same scientific conditions replaces the previous result folder. Different conditions under the same name are retained in separate fingerprint folders.
+- Step 0 is recorded so that initial observation and initial terminal states can be replayed.
+- GIF export and history replay read saved records; they do not rerun strategies.
+- Visualization may display the ground-truth map for the researcher. This visualization is not connected to strategy inputs.
+
+## 7. Explicit implementation boundaries
+
+- The current simulation core does not implement Random Walk, BFS, DFS, or Frontier Exploration. It defines the common strategy interface only.
+- The current simulator uses endpoint-based discrete rendezvous checks after each joint time step; it does not model continuous motion between cells.
+- The current environment is static; moving obstacles and dynamic terrain are outside Version 1.0.

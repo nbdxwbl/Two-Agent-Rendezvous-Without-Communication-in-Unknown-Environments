@@ -1,7 +1,30 @@
 {
   "index_schema_version": 1,
-  "scenario_count": 1,
+  "scenario_count": 2,
   "scenarios": [
+    {
+      "scenario_id": "S_328a84dd16f7",
+      "map_source": "generated",
+      "map_id": "demo_grid_9021d8267c07",
+      "map_width": 5,
+      "map_height": 3,
+      "agent_a_start": [
+        1,
+        1
+      ],
+      "agent_b_start": [
+        3,
+        1
+      ],
+      "start_seed": null,
+      "map_seed": 42,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "manual_positions",
+      "map_fingerprint": "f4a0fb8f4ad1ab880e4d7c981b7c1e7583501da24e2d6edede95a254ba934eab",
+      "relative_path": "generated/demo_grid_9021d8267c07/generated_demo_grid_9021d8267c07_4conn_distinct_samecomp_noseed_S_328a84dd16f7.json"
+    },
     {
       "scenario_id": "SCN_001",
       "map_source": "movingai",

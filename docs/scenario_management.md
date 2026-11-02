@@ -1,243 +1,127 @@
 # 实验场景管理与检索
 
-## 1. 目录组织
+## 1. 场景与实验结果的区别
 
-场景 JSON 不再平铺在 `configs/scenarios/` 根目录，而是按地图来源和地图编号分类：
+- **Scenario（场景）**固定地图身份、地图内容指纹、A/B 初始位置、起点随机种子及起点约束。
+- **Experiment result（实验结果）**在某个 Scenario 上运行指定算法、参数和随机种子后产生，包含逐步记录、轨迹、统计摘要和动画。
 
-```text
-configs/
-└── scenarios/
-    ├── scenario_index.csv
-    ├── scenario_index.json
-    ├── movingai/
-    │   └── maze512-1-6/
-    │       ├── movingai_maze512-1-6_4conn_distinct_samecomp_seed2026_SCN_001.json
-    │       └── movingai_maze512-1-6_4conn_distinct_samecomp_seed2027_SCN_002.json
-    ├── simple_test/
-    │   └── cross_intersection_w7_h7/
-    └── generated/
-        └── generated_20x15_seed42/
-```
+一个 Scenario 可以被多个实验名称、算法组合重复使用。场景初始条件不等于一次算法运行结果。
 
-目录层级先区分地图来源，再区分地图编号。文件名同时记录主要实验条件。
+## 2. 新统一流程中的场景命名
 
-## 2. 文件命名规则
+新入口 `examples/run_experiment.py` 不再生成 `SCN_001`、`SCN_002` 这类递增编号。它根据以下初始条件计算稳定的场景键：
 
-自动生成的文件名格式：
+- 地图来源、地图名称及地图内容指纹；
+- A、B 手动起点，或起点抽样种子；
+- 是否要求起点不同；
+- 是否要求处于同一连通分量；
+- 连通性设置。
+
+场景文件仍保存在：
 
 ```text
-{map_source}_{map_id}_{connectivity}conn_{distinct}_{component}_{start_seed}_{scenario_id}.json
+configs/scenarios/<map_source>/<map_id>/
 ```
 
-例如：
+相同初始条件会得到相同场景键和文件路径，并覆盖更新该场景文件；条件不同则得到不同场景键。旧版 `SCN_###` 文件仍保留并可读取。
+
+`ScenarioManager.next_scenario_id()` 仅为旧版工作流保留，新统一入口不会调用它。
+
+## 3. 地图生成的重复检测
+
+统一入口通过 `maps/generated_map_manager.py` 保存随机生成地图。地图文件名由地图名称和生成条件指纹决定。生成条件包括生成器、宽高、障碍率、随机种子、连通性约束、连通性类型、最少空闲格数和最大尝试次数。
+
+- 参数完全相同：同一地图文件和元数据文件被重写。
+- 参数不同：生成不同文件名，不会覆盖另一组地图。
+
+生成地图目录：
 
 ```text
-movingai_maze512-1-6_4conn_distinct_samecomp_seed2026_SCN_001.json
+maps/generated/
 ```
 
-字段含义：
+每张生成地图同时有 `.map` 文件和描述生成参数、地图指纹的 `.json` 侧车文件。
 
-| 字段 | 含义 |
-|---|---|
-| `movingai` | 地图来源 |
-| `maze512-1-6` | 地图编号 |
-| `4conn` | 四邻域连通性 |
-| `distinct` | 两个初始位置不同 |
-| `allow-same` | 允许两个初始位置相同 |
-| `samecomp` | 要求两个起点处于同一连通分量 |
-| `anycomp` | 不要求两个起点处于同一连通分量 |
-| `seed2026` | 初始位置随机种子 |
-| `noseed` | 手动指定初始位置，没有随机抽样种子 |
-| `SCN_001` | 唯一场景编号 |
+## 4. 统一实验配置入口
 
-注意：手动指定起点时，实际坐标是权威信息，`start_seed` 会记录为 `null`，文件名使用 `noseed`。随机种子不应被误认为手动坐标的来源。
+编辑：
 
-## 3. 自动编号
-
-在 `examples/scenario_demo.py` 中：
-
-```python
-SCENARIO_ID = None
+```text
+configs/experiments/default_experiment.json
 ```
-
-表示自动分配下一个未使用编号，例如 `SCN_001`、`SCN_002`。
-
-也可以手动指定：
-
-```python
-SCENARIO_ID = "SCN_015"
-```
-
-场景 ID 必须唯一。默认禁止覆盖已有场景，避免意外丢失实验条件。
-
-## 4. 创建场景
 
 运行：
 
-```text
-examples/scenario_demo.py
+```powershell
+python -m examples.run_experiment
 ```
 
-主要配置：
+配置内容包括：
 
-```python
-MAP_SOURCE = "movingai"
-MOVINGAI_CATEGORY = "maze_map"
-MOVINGAI_MAP_NAME = "maze512-1-6.map"
+- `experiment_name`：实验名称，是结果检索的主要入口；
+- `map`：地图来源、地图文件或随机生成参数；
+- `scenario`：起点随机种子、手动起点、起点约束；
+- `algorithms`：Agent A、B 各自的算法名称及算法参数；
+- `simulation`：最大步数、算法随机种子；
+- `visualization`：实时播放、单步调试、无界面运行或 GIF 导出。
 
-SCENARIO_ID = None
-START_SEED = 2026
-REQUIRE_DISTINCT_STARTS = True
-REQUIRE_SAME_COMPONENT = True
-CONNECTIVITY = 4
+当前运行入口只注册 `scripted_demo` 固定动作测试策略。它用于检查配置、场景、仿真和保存流程，不是正式探索算法。Random Walk 等算法实现后会接入相同的算法工厂。
 
-REUSE_EXISTING_SCENARIO = False
-```
+## 5. 实验结果命名与覆盖规则
 
-首次运行会：
-
-1. 读取地图；
-2. 生成并检查两个起点；
-3. 自动分配场景编号；
-4. 保存到 `map_source/map_id/` 对应目录；
-5. 更新 `scenario_index.json` 和 `scenario_index.csv`；
-6. 保存带有 A、B 标记的 PNG 预览。
-
-## 5. 复用已有场景
-
-把场景编号写入：
-
-```python
-SCENARIO_ID = "SCN_001"
-REUSE_EXISTING_SCENARIO = True
-```
-
-再次运行 `examples/scenario_demo.py`。
-
-程序会从索引中定位 JSON，加载原始坐标，并验证：
-
-- 地图宽高是否一致；
-- 地图内容指纹是否一致；
-- 两个初始位置是否仍然合法；
-- 起点是否满足场景记录的不同格和连通分量约束。
-
-复用模式不会重新随机生成起点。不同算法应读取同一个场景文件，而不是各自创建起点。
-
-## 6. 查找某张地图的全部场景
-
-最简单的方式是打开 `scenario_index.csv`，在 Excel 中按 `map_id` 筛选。
-
-也可以运行：
+结果目录：
 
 ```text
-examples/search_scenarios.py
+results/raw/simulations/
+├── experiment_index.json
+├── experiment_index.csv
+└── <experiment_name>/
+    └── <condition_fingerprint>/
+        ├── experiment_metadata.json
+        ├── map_snapshot.map
+        ├── steps.jsonl
+        ├── trajectory.csv
+        ├── summary.json
+        └── animation.gif
 ```
 
-修改：
+实验条件指纹由地图来源和内容、起点与场景、A/B 算法及其参数、算法随机种子、最大步数和模型规则共同计算。
+
+- 同名且条件完全一致：覆盖之前的结果目录，不新增重复记录。
+- 同名但条件不同：在同一实验名称下保留不同指纹目录。
+- 实验名称不同：结果分别存放，互不覆盖。
+
+`experiment_index.csv` 适合 Excel 筛选；`experiment_index.json` 供程序读取。通过 `SimulationRunManager.find_experiments("实验名")` 可遍历该名称下的结果。若同一名称有多组条件，使用 `condition_fingerprint` 指定回放对象。
+
+旧版 `RUN_######` 结果不会自动删除。新流程不再创建 RUN 序号；管理器保留对旧版运行记录的兼容读取。
+
+## 6. 查找和回放
+
+打开 `results/raw/simulations/experiment_index.csv`，按 `experiment_name` 筛选即可查看该实验名称下的所有条件组合和结果摘要。
+
+回放时编辑 `examples/replay_simulation.py` 中的：
 
 ```python
-MAP_SOURCE_FILTER = "movingai"
-MAP_ID_FILTER = "maze512-1-6"
+EXPERIMENT_NAME = "demo_fixed_policy"
+CONDITION_FINGERPRINT = None
 ```
 
-然后运行，程序会列出所有匹配场景的：
+如果该实验名只有一组条件，指纹可留空；如果有多组条件，则填入 CSV 中对应的 `condition_fingerprint`。
 
-- 场景编号；
-- 初始位置随机种子；
-- Agent A 坐标；
-- Agent B 坐标；
-- 连通性约束；
-- JSON 相对路径。
+## 7. 删除误创建的实验结果
 
-`find_scenarios()` 也可在其他 Python 程序中调用：
-
-```python
-manager.find_scenarios(
-    map_source="movingai",
-    map_id="maze512-1-6",
-)
-```
-
-还支持组合条件：
-
-```python
-manager.find_scenarios(
-    map_id="maze512-1-6",
-    connectivity=4,
-    require_distinct_starts=True,
-    require_same_component=True,
-    start_seed_range=(2026, 2035),
-)
-```
-
-所有提供的过滤条件采用 AND 关系。
-
-如果要查找某个具体的 A 起点：
-
-```python
-manager.find_scenarios(
-    map_id="maze512-1-6",
-    agent_a_start=(125, 230),
-)
-```
-
-## 7. 两个索引文件的用途
-
-### `scenario_index.json`
-
-供 Python 程序读取，包含每个场景的主要元数据和 JSON 相对路径。
-
-### `scenario_index.csv`
-
-供 Excel 或其他表格工具查看和筛选。坐标以 JSON 数组字符串保存，例如 `[125, 230]`。
-
-每次通过 `save_scenario()` 创建或更新场景，以及通过 `delete_scenario()` 删除场景，两个索引都会自动重建。
-
-如果直接在资源管理器中复制或删除 JSON，索引可能暂时不同步。此时运行：
-
-```python
-manager.rebuild_index()
-```
-
-即可从磁盘上的场景 JSON 重新生成两个索引。
-
-## 8. 删除场景
-
-建议通过管理器删除，确保索引同步：
-
-```python
-manager.delete_scenario("SCN_001")
-```
-
-不要只在资源管理器中删除 JSON 后忘记更新索引。
-
-## 9. 旧版场景迁移
-
-旧版场景可能位于：
+只删除某次实验结果时，进入：
 
 ```text
-configs/scenarios/SCN_001.json
+results/raw/simulations/<实验名>/<条件指纹>/
 ```
 
-新版本的 `scenario_demo.py` 会在运行时调用：
+删除对应的条件指纹文件夹即可。随后运行一次实验管理器的 `rebuild_index()`，或重新运行任意一次实验，索引会根据磁盘内容重建。
 
-```python
-manager.migrate_legacy_scenarios()
+删除该实验名称下所有结果时，删除：
+
+```text
+results/raw/simulations/<实验名>/
 ```
 
-将根目录下识别出的旧场景迁移到新的地图分类目录，并重建索引。迁移不会覆盖已存在的目标文件；若发生目标冲突，程序会报错并保留原文件。
-
-也可以手动执行：
-
-```python
-manager.migrate_legacy_scenarios()
-```
-
-## 10. 实验设计注意事项
-
-- `scenario_id` 是场景唯一编号，不是地图编号。
-- 一个地图可以对应多个场景；每个场景固定一组 A、B 初始坐标。
-- 一个场景可以被多个算法重复使用。
-- 不同 `start_seed` 不保证必然产生不同坐标；判断起点是否不同应比较实际 A、B 坐标。
-- 当前 `samecomp` 条件下，抽样策略是先等概率选择符合条件的连通分量，再在该分量中均匀抽取位置；不是在所有合法起点对中均匀抽样。索引与 JSON 会保留 `sampling_policy`。
-- 场景管理器只固定实验初始条件，不提供真实地图给未知环境下的探索算法。
+不要删除整个 `results/raw/simulations/`，除非确实希望清空所有实验结果。地图文件和 Scenario 文件是独立保存的，删除实验结果不会删除它们。

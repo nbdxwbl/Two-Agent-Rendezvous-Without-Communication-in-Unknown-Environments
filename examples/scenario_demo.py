@@ -9,7 +9,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from experiments.scenario_manager import ScenarioManager
+from experiments.scenario_manager import ScenarioManager, calculate_map_fingerprint
+from maps.generated_map_manager import save_generated_map
+from dataclasses import replace
+import hashlib
+import json
 from maps.map_generator import generate_random_map
 from maps.map_loader import load_movingai_map, save_movingai_map
 from visualization.map_visualizer import save_map_preview
@@ -35,17 +39,10 @@ MAP_SEED = 42
 GENERATED_ENSURE_CONNECTED = True
 
 # -------------------- Scenario selection --------------------
-# None means automatically assign the next unused ID (SCN_001, SCN_002, ...).
-SCENARIO_ID = None
-
 START_SEED = 2026
 REQUIRE_DISTINCT_STARTS = True
 REQUIRE_SAME_COMPONENT = True
 CONNECTIVITY = 4
-
-# False: create a new scenario.
-# True: load the saved scenario identified by SCENARIO_ID.
-REUSE_EXISTING_SCENARIO = False
 
 # Set both coordinates to tuples for manual starts.
 # Leave both as None to generate random legal starts.
@@ -108,6 +105,17 @@ def load_selected_map():
         return grid_map, map_path.stem, map_path, None
 
     if MAP_SOURCE == "generated":
+        conditions = {
+            "generator": "generate_random_map",
+            "width": GENERATED_WIDTH,
+            "height": GENERATED_HEIGHT,
+            "obstacle_ratio": GENERATED_OBSTACLE_RATIO,
+            "seed": MAP_SEED,
+            "ensure_connected": GENERATED_ENSURE_CONNECTED,
+            "connectivity": CONNECTIVITY,
+            "min_free_cells": 2,
+            "max_attempts": 500,
+        }
         grid_map = generate_random_map(
             width=GENERATED_WIDTH,
             height=GENERATED_HEIGHT,
@@ -118,9 +126,12 @@ def load_selected_map():
             min_free_cells=2,
             name=f"generated_{GENERATED_WIDTH}x{GENERATED_HEIGHT}",
         )
-        map_id = f"generated_{GENERATED_WIDTH}x{GENERATED_HEIGHT}_seed{MAP_SEED}"
-        map_path = PROJECT_ROOT / "maps" / "generated" / f"{map_id}.map"
-        save_movingai_map(grid_map, map_path)
+        map_path, map_id = save_generated_map(
+            grid_map,
+            PROJECT_ROOT / "maps" / "generated",
+            map_name=f"generated_{GENERATED_WIDTH}x{GENERATED_HEIGHT}",
+            generation_conditions=conditions,
+        )
         return grid_map, map_id, map_path, MAP_SEED
 
     raise ValueError("MAP_SOURCE must be simple_test, movingai, or generated.")
@@ -135,43 +146,42 @@ def main() -> None:
     if migrated:
         print(f"Migrated {len(migrated)} legacy scenario file(s).")
 
-    selected_scenario_id = SCENARIO_ID
-    if REUSE_EXISTING_SCENARIO:
-        if not selected_scenario_id:
-            raise ValueError(
-                "Set SCENARIO_ID to an existing ID when REUSE_EXISTING_SCENARIO=True."
-            )
-        scenario = manager.load_scenario(
-            selected_scenario_id,
-            grid_map,
-            verify_map_fingerprint=True,
-        )
-        print(f"Loaded existing scenario: {selected_scenario_id}")
-    else:
-        if not selected_scenario_id:
-            selected_scenario_id = manager.next_scenario_id()
-
-        scenario = manager.create_scenario(
-            grid_map,
-            scenario_id=selected_scenario_id,
-            map_id=map_id,
-            map_source=MAP_SOURCE,
-            map_path=map_path,
-            start_seed=START_SEED,
-            map_seed=map_seed,
-            require_distinct_starts=REQUIRE_DISTINCT_STARTS,
-            require_same_component=REQUIRE_SAME_COMPONENT,
-            connectivity=CONNECTIVITY,
-            agent_a_start=MANUAL_AGENT_A_START,
-            agent_b_start=MANUAL_AGENT_B_START,
-            notes="Fixed initial conditions shared by all algorithms in this comparison.",
-        )
-        saved_scenario_path = manager.save_scenario(scenario)
-        print(f"Created scenario: {selected_scenario_id}")
-        print(f"Scenario JSON: {saved_scenario_path}")
+    scenario = manager.create_scenario(
+        grid_map,
+        scenario_id="S_PENDING",
+        map_id=map_id,
+        map_source=MAP_SOURCE,
+        map_path=map_path,
+        start_seed=START_SEED,
+        map_seed=map_seed,
+        require_distinct_starts=REQUIRE_DISTINCT_STARTS,
+        require_same_component=REQUIRE_SAME_COMPONENT,
+        connectivity=CONNECTIVITY,
+        agent_a_start=MANUAL_AGENT_A_START,
+        agent_b_start=MANUAL_AGENT_B_START,
+        notes="Created by the scenario preview utility.",
+    )
+    scenario_identity = {
+        "map_fingerprint": scenario.map_fingerprint,
+        "map_source": scenario.map_source,
+        "map_id": scenario.map_id,
+        "start_seed": scenario.start_seed,
+        "agent_a_start": list(scenario.agent_a_start),
+        "agent_b_start": list(scenario.agent_b_start),
+        "require_distinct_starts": scenario.require_distinct_starts,
+        "require_same_component": scenario.require_same_component,
+        "connectivity": scenario.connectivity,
+        "sampling_policy": scenario.sampling_policy,
+    }
+    canonical = json.dumps(scenario_identity, sort_keys=True, separators=(",", ":"))
+    scenario_key = "S_" + hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:12]
+    scenario = replace(scenario, scenario_id=scenario_key)
+    saved_scenario_path = manager.save_scenario(scenario, overwrite=True)
+    print(f"Saved/replaced identical scenario: {scenario_key}")
+    print(f"Scenario JSON: {saved_scenario_path}")
 
     print("\n========== FIXED EXPERIMENT SCENARIO ==========")
-    print(f"Scenario ID: {scenario.scenario_id}")
+    print(f"Scenario key: {scenario.scenario_id}")
     print(f"Map ID: {scenario.map_id}")
     print(f"Map source: {scenario.map_source}")
     print(f"Map dimensions: {scenario.map_width} x {scenario.map_height}")

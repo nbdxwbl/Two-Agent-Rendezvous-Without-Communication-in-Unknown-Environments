@@ -12,7 +12,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from maps.map_generator import generate_random_map
-from maps.map_loader import load_movingai_map, save_movingai_map
+from maps.map_loader import load_movingai_map
+from maps.generated_map_manager import save_generated_map
 from simulation.position_validator import (
     sample_start_positions,
     validate_start_positions,
@@ -86,6 +87,17 @@ def load_selected_map():
         )
 
     if MAP_SOURCE == "generated":
+        conditions = {
+            "generator": "generate_random_map",
+            "width": GENERATED_WIDTH,
+            "height": GENERATED_HEIGHT,
+            "obstacle_ratio": GENERATED_OBSTACLE_RATIO,
+            "seed": GENERATED_SEED,
+            "ensure_connected": GENERATED_ENSURE_CONNECTED,
+            "connectivity": CONNECTIVITY,
+            "min_free_cells": 2,
+            "max_attempts": 500,
+        }
         grid_map = generate_random_map(
             width=GENERATED_WIDTH,
             height=GENERATED_HEIGHT,
@@ -96,14 +108,13 @@ def load_selected_map():
             min_free_cells=2,
             name="stage1_random_demo",
         )
-        generated_path = (
-            PROJECT_ROOT
-            / "maps"
-            / "generated"
-            / "stage1_random_demo.map"
+        generated_path, generated_map_id = save_generated_map(
+            grid_map,
+            PROJECT_ROOT / "maps" / "generated",
+            map_name="stage1_random_demo",
+            generation_conditions=conditions,
         )
-        save_movingai_map(grid_map, generated_path)
-        print(f"Generated map saved to: {generated_path}")
+        print(f"Generated map saved/reused: {generated_map_id} -> {generated_path}")
         return grid_map
 
     raise ValueError(
