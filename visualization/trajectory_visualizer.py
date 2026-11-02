@@ -1,0 +1,1 @@
+"""Agent trajectory visualization placeholder."""

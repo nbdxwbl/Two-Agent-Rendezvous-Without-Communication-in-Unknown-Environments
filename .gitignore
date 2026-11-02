@@ -1,0 +1,28 @@
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# PyCharm local state
+.idea/workspace.xml
+.idea/shelf/
+.idea/httpRequests/
+
+# Logs and temporary files
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+
+# Large raw outputs are kept locally but not committed to Git
+results/raw/*
+!results/raw/.gitkeep
+results/tmp/*
+!results/tmp/.gitkeep
