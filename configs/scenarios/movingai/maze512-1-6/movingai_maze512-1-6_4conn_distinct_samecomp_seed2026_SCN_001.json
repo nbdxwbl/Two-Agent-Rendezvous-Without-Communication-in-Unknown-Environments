@@ -1,0 +1,27 @@
+{
+  "scenario_id": "SCN_001",
+  "map_id": "maze512-1-6",
+  "map_source": "movingai",
+  "map_path": "C:\\Users\\21763\\Desktop\\毕业设计\\Graduation_Design_Code_Practice\\maps\\benchmarks\\movingai\\maze-map\\maze512-1-6.map",
+  "map_fingerprint": "b6974faa5e373fc7beb3422bd2cb37ca35eac448262932e5004bf4f26378dd77",
+  "map_width": 512,
+  "map_height": 512,
+  "free_cell_count": 131071,
+  "blocked_cell_count": 131073,
+  "agent_a_start": [
+    279,
+    138
+  ],
+  "agent_b_start": [
+    342,
+    191
+  ],
+  "start_seed": 2026,
+  "map_seed": null,
+  "connectivity": 4,
+  "require_distinct_starts": true,
+  "require_same_component": true,
+  "sampling_policy": "uniform_component_then_uniform_cells",
+  "schema_version": 1,
+  "notes": "Fixed initial conditions shared by all algorithms in this comparison."
+}

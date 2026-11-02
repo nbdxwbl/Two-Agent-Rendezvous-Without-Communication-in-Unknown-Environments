@@ -1,0 +1,2 @@
+﻿scenario_id,map_source,map_id,map_width,map_height,agent_a_start,agent_b_start,start_seed,map_seed,connectivity,require_distinct_starts,require_same_component,sampling_policy,map_fingerprint,relative_path
+SCN_001,movingai,maze512-1-6,512,512,"[279, 138]","[342, 191]",2026,,4,True,True,uniform_component_then_uniform_cells,b6974faa5e373fc7beb3422bd2cb37ca35eac448262932e5004bf4f26378dd77,movingai/maze512-1-6/movingai_maze512-1-6_4conn_distinct_samecomp_seed2026_SCN_001.json

@@ -15,15 +15,10 @@ from matplotlib.patches import Patch
 # 1. Map file configuration
 # ============================================================
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+from pathlib import Path
 
-MAP_PATH = (
-    PROJECT_ROOT
-    / "maps"
-    / "benchmarks"
-    / "movingai"
-    / "random-map"
-    / "random512-15-1.map"
+MAP_PATH = Path(
+    r"C:\Users\21763\Desktop\毕业设计\Graduation_Design_Code_Practice\maps\benchmarks\simple_test_maps\maps\02_rendezvous\cross_intersection_w7_h7.map"
 )
 
 

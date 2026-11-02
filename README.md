@@ -235,3 +235,29 @@ main.py
 - `exp: add baseline comparison`
 
 不要将 `.venv/`、Python 缓存和临时实验数据提交到 Git。Git 的本地提交也不是异地备份，重要阶段仍应将项目备份到其他磁盘或可靠的云端位置。
+
+## 6. 实验场景管理
+
+`experiments/scenario_manager.py` 负责生成、保存、加载和校验可复用的实验场景。
+先固定地图、两个智能体的初始位置、随机种子和连通性约束，再让不同探索算法读取同一场景进行对比。
+
+- 示例入口：`examples/scenario_demo.py`
+- 场景配置保存位置：`configs/scenarios/`
+- 地图预览保存位置：`results/figures/`
+- 详细说明：`docs/scenario_management.md`
+
+场景 JSON 保存两个智能体的固定初始坐标和地图内容指纹。复用场景时会校验地图尺寸、地图指纹和起点合法性，避免不同算法使用不同初始条件。
+
+
+## 实验场景管理与检索
+
+实验场景由 `experiments/scenario_manager.py` 统一管理。场景 JSON 按 `地图来源/地图编号/` 分类保存，文件名包含地图编号、连通性、起点约束、随机种子和场景编号。
+
+- 创建/复用场景：`examples/scenario_demo.py`
+- 按地图和条件查找场景：`examples/search_scenarios.py`
+- JSON 场景文件：`configs/scenarios/`
+- 自动维护的程序索引：`configs/scenarios/scenario_index.json`
+- 可用 Excel 筛选的索引：`configs/scenarios/scenario_index.csv`
+- 详细说明：`docs/scenario_management.md`
+
+将 `SCENARIO_ID = None` 设置为自动分配下一个编号。创建后，多个算法应读取同一个场景 JSON 中保存的 A、B 坐标，而不是各自重新生成初始位置。

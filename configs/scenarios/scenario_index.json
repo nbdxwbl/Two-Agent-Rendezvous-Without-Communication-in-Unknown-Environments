@@ -1,0 +1,29 @@
+{
+  "index_schema_version": 1,
+  "scenario_count": 1,
+  "scenarios": [
+    {
+      "scenario_id": "SCN_001",
+      "map_source": "movingai",
+      "map_id": "maze512-1-6",
+      "map_width": 512,
+      "map_height": 512,
+      "agent_a_start": [
+        279,
+        138
+      ],
+      "agent_b_start": [
+        342,
+        191
+      ],
+      "start_seed": 2026,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "b6974faa5e373fc7beb3422bd2cb37ca35eac448262932e5004bf4f26378dd77",
+      "relative_path": "movingai/maze512-1-6/movingai_maze512-1-6_4conn_distinct_samecomp_seed2026_SCN_001.json"
+    }
+  ]
+}
