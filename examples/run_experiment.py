@@ -16,6 +16,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from algorithms.random_walk import RandomWalkPolicy
 from experiments.experiment_config import ExperimentConfig
 from experiments.run_manager import SimulationRunManager
 from experiments.scenario_manager import ScenarioManager, calculate_map_fingerprint
@@ -123,9 +124,11 @@ def _make_policy(spec: dict[str, Any]):
         except (KeyError, ValueError) as exc:
             raise ValueError("scripted_demo requires action: up/down/left/right/wait") from exc
         return ScriptedDemoPolicy(action)
+    if name == "random_walk":
+        return RandomWalkPolicy()
     raise NotImplementedError(
-        f"Algorithm {name!r} is not implemented yet. Currently only 'scripted_demo' "
-        "is available for validating the unified experiment workflow."
+        f"Algorithm {name!r} is not implemented yet. Available algorithms: "
+        "scripted_demo, random_walk."
     )
 
 

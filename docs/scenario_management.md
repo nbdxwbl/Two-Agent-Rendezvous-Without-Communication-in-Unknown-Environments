@@ -65,7 +65,7 @@ python -m examples.run_experiment
 - `simulation`：最大步数、算法随机种子；
 - `visualization`：实时播放、单步调试、无界面运行或 GIF 导出。
 
-当前运行入口只注册 `scripted_demo` 固定动作测试策略。它用于检查配置、场景、仿真和保存流程，不是正式探索算法。Random Walk 等算法实现后会接入相同的算法工厂。
+当前运行入口注册 `random_walk` 随机游走基线和 `scripted_demo` 固定动作测试策略。`scripted_demo` 仅用于检查配置、场景、仿真和保存流程，不是正式探索算法。BFS、DFS 和 Frontier Exploration 后续接入相同算法工厂。
 
 ## 5. 实验结果命名与覆盖规则
 

@@ -1,11 +1,11 @@
 {
-  "experiment_name": "demo_fixed_policy",
+  "experiment_name": "random_walk_baseline_demo",
   "map": {
     "source": "generated",
-    "name": "demo_grid",
-    "width": 5,
-    "height": 3,
-    "obstacle_ratio": 0.0,
+    "name": "random_walk_demo_map",
+    "width": 12,
+    "height": 10,
+    "obstacle_ratio": 0.15,
     "seed": 42,
     "ensure_connected": true,
     "connectivity": 4,
@@ -17,27 +17,25 @@
     "require_distinct_starts": true,
     "require_same_component": true,
     "connectivity": 4,
-    "agent_a_start": [1, 1],
-    "agent_b_start": [3, 1]
+    "agent_a_start": null,
+    "agent_b_start": null
   },
   "algorithms": {
     "agent_a": {
-      "name": "scripted_demo",
-      "action": "right"
+      "name": "random_walk"
     },
     "agent_b": {
-      "name": "scripted_demo",
-      "action": "left"
+      "name": "random_walk"
     }
   },
   "simulation": {
-    "max_steps": 10,
+    "max_steps": 2000,
     "algorithm_seed": 2026
   },
   "visualization": {
-    "mode": "gif",
-    "interval_ms": 250,
+    "mode": "headless",
+    "interval_ms": 200,
     "save_gif": true,
-    "gif_fps": 4
+    "gif_fps": 5
   }
 }

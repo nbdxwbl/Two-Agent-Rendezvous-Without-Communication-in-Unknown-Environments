@@ -143,6 +143,7 @@ def test_unified_default_experiment_config_is_valid():
     config = ExperimentConfig.load(
         project_root / "configs" / "experiments" / "default_experiment.json"
     )
-    assert config.experiment_name == "demo_fixed_policy"
+    assert config.experiment_name == "random_walk_baseline_demo"
     assert config.section("map")["source"] == "generated"
-    assert config.section("algorithms")["agent_a"]["name"] == "scripted_demo"
+    assert config.section("algorithms")["agent_a"]["name"] == "random_walk"
+    assert config.section("algorithms")["agent_b"]["name"] == "random_walk"

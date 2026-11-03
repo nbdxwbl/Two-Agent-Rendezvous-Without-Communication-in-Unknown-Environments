@@ -1,6 +1,6 @@
 # PROJECT HANDOFF — Dual-Agent Rendezvous Research
 
-Updated: 2026-11-02
+Updated: 2026-11-03
 
 ## 0. Project identity
 
@@ -36,7 +36,7 @@ The full specification is in `docs/model_assumptions.md`.
 
 - `maps/`: GridMap, map loading/generation, connectivity, and fingerprints.
 - `maps/generated_map_manager.py`: stores generated maps by generation-condition fingerprint. Identical generation parameters reuse/replace one file; different parameters receive different deterministic filenames.
-- `algorithms/`: base strategy interface exists. Random Walk, BFS, DFS, and Frontier Exploration remain to be implemented.
+- `algorithms/`: base strategy interface and Random Walk baseline are implemented. BFS, DFS, and Frontier Exploration remain to be implemented.
 - `simulation/`: Agent, Environment, Movement, Rendezvous, Simulator, typed records, and recorder are implemented.
 - `experiments/scenario_manager.py`: stores reusable initial conditions and maintains scenario JSON/CSV indexes.
 - `experiments/experiment_config.py`: loads and validates the unified experiment JSON.
@@ -74,7 +74,7 @@ Configuration sections:
 - `simulation`: algorithm seed and maximum steps.
 - `visualization`: `live`, `step`, `headless`, or `gif`, plus playback/GIF settings.
 
-Currently the runner registers only `scripted_demo`, a fixed-action smoke-test policy. It is not a research exploration algorithm. The Random Walk implementation will be registered in the same policy factory when developed.
+The runner registers `random_walk` and `scripted_demo`. `scripted_demo` is only a fixed-action pipeline smoke-test policy; `random_walk` is the first implemented research baseline.
 
 ### 2.2 Scenario naming
 
@@ -139,7 +139,7 @@ python -m examples.replay_simulation
 ## 4. Current research-algorithm status
 
 - `algorithms/base_algorithm.py`: implemented common `select_action(AgentObservation)` interface.
-- `algorithms/random_walk.py`: placeholder; not implemented.
+- `algorithms/random_walk.py`: implemented uniform random walk over known-free orthogonal neighbors. Revisits and immediate backtracking are allowed; if no known-free neighbor exists, the agent chooses WAIT.
 - `algorithms/bfs.py`: placeholder; not implemented.
 - `algorithms/dfs.py`: placeholder; not implemented.
 - `algorithms/frontier_exploration.py`: placeholder; not implemented.
@@ -148,13 +148,7 @@ Do not describe the fixed-action `scripted_demo` as Random Walk or as a research
 
 ## 5. Test status at handoff
 
-The current working tree has been tested with:
-
-```text
-68 passed
-```
-
-The suite includes map/scenario tests, simulation-core tests, visualization tests, named-result replacement/search/replay tests, and generated-map condition-key tests. Re-run tests in the user's local `.venv` after merging because local dependency versions and map files may differ.
+The V1.2 baseline had 68 passing tests. V1.3 adds Random Walk tests for legal-neighbor selection, trapped-agent waiting, seeded reproducibility, revisit behavior, and experiment-runner registration. Re-run the full suite in the user's local `.venv` after merging because local dependency versions and map files may differ.
 
 ## 6. Packaging and Git
 

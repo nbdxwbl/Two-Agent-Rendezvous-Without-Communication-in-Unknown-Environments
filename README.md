@@ -11,7 +11,8 @@ This repository implements a reproducible two-agent rendezvous simulator on stat
 - `simulation/recorder.py`: JSONL step history, trajectory CSV, summary JSON, and map snapshots.
 - `experiments/run_manager.py`: named experiment folders and condition-based replacement. New results do not receive sequential `RUN_######` IDs.
 - `visualization/trajectory_visualizer.py`: live monitor, saved-history replay, and GIF export.
-- `algorithms/base_algorithm.py`: common strategy interface. Research exploration strategies are not implemented yet; `scripted_demo` is only a pipeline smoke-test policy.
+- `algorithms/base_algorithm.py`: common strategy interface.
+- `algorithms/random_walk.py`: implemented uniform random-walk baseline. It samples from the agent's known-free orthogonal neighbors; revisits are allowed, and it waits only when no known-free neighbor exists. BFS/DFS/Frontier remain unimplemented.
 
 ## 2. Unified experiment configuration
 
@@ -33,7 +34,7 @@ Or specify another configuration:
 python -m examples.run_experiment --config configs/experiments/my_experiment.json
 ```
 
-The JSON contains the experiment name, map source and parameters, start positions or start seed, A/B policy names and parameters, maximum steps, random seed, and visualization options. Currently the runner registers only `scripted_demo`; Random Walk/BFS/DFS/Frontier will be registered after those strategies are implemented.
+The JSON contains the experiment name, map source and parameters, start positions or start seed, A/B policy names and parameters, maximum steps, random seed, and visualization options. The runner currently registers `random_walk` and the fixed-action `scripted_demo` test policy. BFS/DFS/Frontier are not implemented yet.
 
 ## 3. Result naming and duplicate handling
 

@@ -77,6 +77,6 @@ Manhattan distance is used:
 
 ## 7. Explicit implementation boundaries
 
-- The current simulation core does not implement Random Walk, BFS, DFS, or Frontier Exploration. It defines the common strategy interface only.
+- The simulation core exposes a common strategy interface. Random Walk is implemented as the first baseline; BFS, DFS, and Frontier Exploration remain future work.
 - The current simulator uses endpoint-based discrete rendezvous checks after each joint time step; it does not model continuous motion between cells.
 - The current environment is static; moving obstacles and dynamic terrain are outside Version 1.0.
