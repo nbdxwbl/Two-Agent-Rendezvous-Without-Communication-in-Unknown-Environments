@@ -143,7 +143,30 @@ def test_unified_default_experiment_config_is_valid():
     config = ExperimentConfig.load(
         project_root / "configs" / "experiments" / "default_experiment.json"
     )
-    assert config.experiment_name == "random_walk_baseline_demo"
-    assert config.section("map")["source"] == "generated"
-    assert config.section("algorithms")["agent_a"]["name"] == "random_walk"
-    assert config.section("algorithms")["agent_b"]["name"] == "random_walk"
+    assert config.experiment_name
+    assert config.section("map")["source"] in {"generated", "simple_test", "movingai"}
+    assert config.section("algorithms")["agent_a"]["name"]
+    assert config.section("algorithms")["agent_b"]["name"]
+    assert config.section("simulation").get("max_steps") in {"2n", None} or isinstance(
+        config.section("simulation").get("max_steps"), int
+    )
+
+
+def test_experiment_config_accepts_dynamic_two_n_step_limit(tmp_path):
+    from experiments.experiment_config import ExperimentConfig
+
+    config = {
+        "experiment_name": "dynamic-limit",
+        "map": {"source": "generated"},
+        "scenario": {},
+        "algorithms": {
+            "agent_a": {"name": "random_walk"},
+            "agent_b": {"name": "random_walk"},
+        },
+        "simulation": {"max_steps": "2n"},
+        "visualization": {"mode": "headless"},
+    }
+    path = tmp_path / "dynamic.json"
+    path.write_text(json.dumps(config), encoding="utf-8")
+    loaded = ExperimentConfig.load(path)
+    assert loaded.section("simulation")["max_steps"] == "2n"

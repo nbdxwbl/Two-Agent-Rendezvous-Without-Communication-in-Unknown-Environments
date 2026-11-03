@@ -3,8 +3,7 @@
 Edit configs/experiments/default_experiment.json, then run:
     python -m examples.run_experiment
 
-Only the smoke-test ``scripted_demo`` policy is currently registered here.
-Research algorithms will be added to the same factory as they are implemented.
+Registered policies: scripted_demo (pipeline smoke test), random_walk, bfs, and dfs.
 """
 
 from __future__ import annotations
@@ -17,6 +16,8 @@ from pathlib import Path
 from typing import Any
 
 from algorithms.random_walk import RandomWalkPolicy
+from algorithms.bfs import BreadthFirstExplorationPolicy
+from algorithms.dfs import DepthFirstExplorationPolicy
 from experiments.experiment_config import ExperimentConfig
 from experiments.run_manager import SimulationRunManager
 from experiments.scenario_manager import ScenarioManager, calculate_map_fingerprint
@@ -126,9 +127,29 @@ def _make_policy(spec: dict[str, Any]):
         return ScriptedDemoPolicy(action)
     if name == "random_walk":
         return RandomWalkPolicy()
+    if name in {"bfs", "bfs_left", "bfs_right"}:
+        handedness = spec.get("handedness")
+        if handedness is None and name.endswith("_left"):
+            handedness = "left"
+        elif handedness is None and name.endswith("_right"):
+            handedness = "right"
+        return BreadthFirstExplorationPolicy(
+            handedness=str(handedness or "left"),
+            initial_heading=str(spec.get("initial_heading", "up")),
+        )
+    if name in {"dfs", "dfs_left", "dfs_right"}:
+        handedness = spec.get("handedness")
+        if handedness is None and name.endswith("_left"):
+            handedness = "left"
+        elif handedness is None and name.endswith("_right"):
+            handedness = "right"
+        return DepthFirstExplorationPolicy(
+            handedness=str(handedness or "left"),
+            initial_heading=str(spec.get("initial_heading", "up")),
+        )
     raise NotImplementedError(
         f"Algorithm {name!r} is not implemented yet. Available algorithms: "
-        "scripted_demo, random_walk."
+        "scripted_demo, random_walk, bfs, bfs_left, bfs_right, dfs, dfs_left, dfs_right."
     )
 
 
@@ -190,7 +211,7 @@ def run_from_config(config_path: str | Path = DEFAULT_CONFIG) -> Path:
         scenario,
         policy_a,
         policy_b,
-        max_steps=int(simulation_cfg.get("max_steps", 1000)),
+        max_steps=simulation_cfg.get("max_steps", "2n"),
         algorithm_seed=simulation_cfg.get("algorithm_seed"),
         experiment_name=config.experiment_name,
         recorder=recorder,
@@ -236,7 +257,8 @@ def run_from_config(config_path: str | Path = DEFAULT_CONFIG) -> Path:
     print(f"Agent A algorithm: {policy_a.name}")
     print(f"Agent B algorithm: {policy_b.name}")
     print(f"Status: {summary.status.value}")
-    print(f"Steps: {summary.steps}")
+    print(f"Steps: {summary.steps} / {summary.max_steps}")
+    print(f"Step limit: {simulator.step_limit_rule} (n={simulator.common_component_size})")
     print(f"Result directory: {result_directory}")
     print(f"Experiment index: {result_manager.index_csv_path}")
     return result_directory

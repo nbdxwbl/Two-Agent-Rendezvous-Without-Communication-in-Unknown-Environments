@@ -272,3 +272,49 @@ def test_same_strategy_instance_is_rejected_to_prevent_shared_policy_state():
         assert "separate strategy instances" in str(exc)
     else:
         raise AssertionError("The same stateful policy object must not be shared by A and B.")
+
+
+def test_dynamic_two_n_step_limit_uses_shared_true_component_size_only():
+    # Two connected 2x2 rooms/components: A and B share the left component (4 cells),
+    # while a separate 3-cell component must not inflate n.
+    grid = GridMap([
+        [0, 0, 1, 0, 0],
+        [0, 0, 1, 0, 1],
+    ])
+    simulator = Simulator(
+        grid, (0, 0), (1, 1),
+        FixedPolicy(Action.WAIT), FixedPolicy(Action.WAIT),
+        max_steps="2n",
+    )
+    assert simulator.common_component_size == 4
+    assert simulator.max_steps == 8
+    assert simulator.step_limit_rule == "2n"
+
+    simulator.initialize()
+    metadata = simulator._run_metadata()
+    assert metadata["common_component_size_n"] == 4
+    assert metadata["max_steps"] == 8
+    assert metadata["step_limit_rule"] == "2n"
+
+
+def test_dynamic_two_n_limit_is_zero_for_disconnected_starts_and_unreachable_wins():
+    grid = GridMap([[0, 1, 0], [0, 1, 0]])
+    simulator = Simulator(
+        grid, (0, 0), (2, 0),
+        FixedPolicy(Action.WAIT), FixedPolicy(Action.WAIT),
+        max_steps="2n",
+    )
+    assert simulator.common_component_size is None
+    assert simulator.max_steps == 0
+    summary = simulator.run()
+    assert summary.status is SimulationStatus.UNREACHABLE
+
+
+def test_fixed_step_limit_remains_available_as_explicit_override():
+    simulator = Simulator(
+        generate_empty_map(4, 2), (0, 0), (3, 1),
+        FixedPolicy(Action.WAIT), FixedPolicy(Action.WAIT),
+        max_steps=7,
+    )
+    assert simulator.max_steps == 7
+    assert simulator.step_limit_rule == "fixed"

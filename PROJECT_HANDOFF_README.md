@@ -36,7 +36,7 @@ The full specification is in `docs/model_assumptions.md`.
 
 - `maps/`: GridMap, map loading/generation, connectivity, and fingerprints.
 - `maps/generated_map_manager.py`: stores generated maps by generation-condition fingerprint. Identical generation parameters reuse/replace one file; different parameters receive different deterministic filenames.
-- `algorithms/`: base strategy interface and Random Walk baseline are implemented. BFS, DFS, and Frontier Exploration remain to be implemented.
+- `algorithms/`: base interface, Random Walk, direction-priority BFS and DFS are implemented. A standalone global Frontier Exploration policy remains future work; BFS/DFS currently use local unexplored-frontier prioritization.
 - `simulation/`: Agent, Environment, Movement, Rendezvous, Simulator, typed records, and recorder are implemented.
 - `experiments/scenario_manager.py`: stores reusable initial conditions and maintains scenario JSON/CSV indexes.
 - `experiments/experiment_config.py`: loads and validates the unified experiment JSON.
@@ -74,7 +74,7 @@ Configuration sections:
 - `simulation`: algorithm seed and maximum steps.
 - `visualization`: `live`, `step`, `headless`, or `gif`, plus playback/GIF settings.
 
-The runner registers `random_walk` and `scripted_demo`. `scripted_demo` is only a fixed-action pipeline smoke-test policy; `random_walk` is the first implemented research baseline.
+The runner registers `random_walk`, `bfs`, `dfs`, and `scripted_demo`. `scripted_demo` is only a fixed-action pipeline smoke-test policy. BFS/DFS accept `handedness` and `initial_heading` in each agent policy configuration.
 
 ### 2.2 Scenario naming
 
@@ -140,15 +140,17 @@ python -m examples.replay_simulation
 
 - `algorithms/base_algorithm.py`: implemented common `select_action(AgentObservation)` interface.
 - `algorithms/random_walk.py`: implemented uniform random walk over known-free orthogonal neighbors. Revisits and immediate backtracking are allowed; if no known-free neighbor exists, the agent chooses WAIT.
-- `algorithms/bfs.py`: placeholder; not implemented.
-- `algorithms/dfs.py`: placeholder; not implemented.
-- `algorithms/frontier_exploration.py`: placeholder; not implemented.
+- `algorithms/bfs.py`: implemented `BreadthFirstExplorationPolicy`, `LeftPriorityBFS`, and `RightPriorityBFS`. Each agent maintains an independent FIFO queue, expands known-free undiscovered neighbors in relative L-F-R-B / R-F-L-B order, and uses a separate BFS shortest-path routine over its own known-FREE cells to physically reach the queue head. It moves one edge and replans each step. Queue operations are not movement steps.
+- `algorithms/dfs.py`: implemented `DepthFirstExplorationPolicy`, `LeftPriorityDFS`, and `RightPriorityDFS`. Each agent maintains an independent DFS stack, discovered set, and parent map; it chooses known-free undiscovered neighbors by relative left/forward/right priority and physically backtracks along parent edges. At the root, where no parent exists, the backward direction is considered last.
+- `algorithms/directional_search.py`: shared direction-relative ordering, known-map BFS path planning, and local-frontier helpers.
+- `experiments/single_agent_runner.py`: single-agent BFS/DFS coverage runner for A1/A2/A4/A5-style baselines; returns trajectory and coverage metrics in memory, but does not yet write named experiment-index records.
+- `algorithms/frontier_exploration.py`: standalone global frontier-target policy remains a placeholder/future extension. The current BFS/DFS integrate the local frontier idea by prioritizing known-free undiscovered neighbors before backtracking/queue exhaustion.
 
 Do not describe the fixed-action `scripted_demo` as Random Walk or as a research strategy. Strategies must only use their own `AgentObservation` and private state.
 
 ## 5. Test status at handoff
 
-The V1.2 baseline had 68 passing tests. V1.3 adds Random Walk tests for legal-neighbor selection, trapped-agent waiting, seeded reproducibility, revisit behavior, and experiment-runner registration. Re-run the full suite in the user's local `.venv` after merging because local dependency versions and map files may differ.
+The V1.3 baseline added Random Walk. V1.4 adds direction-priority BFS/DFS tests, independent state checks, complete single-agent traversal checks on a 5x5 open map, and an eight-cell ring heading-sensitivity test. The current package was verified with 84 passing tests; re-run in the user's local `.venv` after merging.
 
 ## 6. Packaging and Git
 
@@ -156,3 +158,38 @@ The V1.2 baseline had 68 passing tests. V1.3 adds Random Walk tests for legal-ne
 - Merge-ready ZIP packages exclude `.git/`, `.venv/`, `.idea/`, `__pycache__/`, `.pytest_cache/`, and generated raw simulation results.
 - Preserve existing benchmark maps, fixed scenarios, source modules, tests, and documentation.
 - After a coherent change, inspect `git status`, review the diff, stage intended files, and commit locally. Do not tell the user to Push unless they choose to configure a remote.
+
+
+## 7. BFS/DFS experiment presets and caveats
+
+- `configs/experiments/dfs_dual_left_right.json`: A left-priority DFS, B right-priority DFS.
+- `configs/experiments/bfs_dual_left_right.json`: A left-priority BFS, B right-priority BFS.
+- `configs/experiments/eight_cell_ring_*.json`: eight-cell ring cases for same-direction and opposite-heading starts.
+- `docs/bfs_dfs.md`: formal implementation notes and limitations.
+
+The existing `Simulator` is a dual-agent rendezvous engine. A1/A2/A4/A5 single-agent baselines can run through `experiments.single_agent_runner.run_single_agent_exploration`; named config/index persistence for those single-agent runs remains future work. The DFS `2(n-1)` bound applies only to one-agent complete traversal of a finite connected graph with parent backtracking; it is not a dual-agent rendezvous guarantee.
+
+## V1.5 update: dynamic 2n limit and headless GIF export
+
+- Standard experiment configs use `simulation.max_steps: "2n"`.
+- `n` is the number of traversable cells in the common four-connected
+  component of the two initial positions, calculated by the simulator.
+- This ground-truth count is only used for simulator termination and is
+  not included in agent observations. Disconnected starts terminate as
+  `UNREACHABLE` at initialization.
+- Fixed integer max_steps remains available for targeted unit tests.
+- GIF export now creates a `FigureCanvasAgg` directly and does not
+  initialize pyplot/Tk/Tcl; interactive live/replay still uses pyplot.
+- The `2n` limit is an experimental time budget motivated by the stated
+  Waiting-for-Mom bound, not a general guarantee for BFS/DFS/other policies.
+
+## Latest update — V1.6 wall-follow-priority directional search
+
+The directional DFS/BFS policies now use a straight-approach phase. Each
+agent keeps its initial heading until a wall/boundary is observed on its
+preferred hand side or the forward cell is blocked. On front-wall contact,
+left-hand policies step right and right-hand policies step left when the
+corresponding neighbor is known free. After contact, handed direction order
+controls DFS branch selection/backtracking and BFS queue neighbor expansion.
+BFS physical navigation to queued nodes remains shortest-path routing over
+private known-free cells, so it is not a strict continuous wall-tracing path.

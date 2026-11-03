@@ -1,6 +1,6 @@
 {
   "index_schema_version": 1,
-  "scenario_count": 3,
+  "scenario_count": 5,
   "scenarios": [
     {
       "scenario_id": "S_328a84dd16f7",
@@ -49,6 +49,29 @@
       "relative_path": "generated/random_walk_demo_map_30c610eda0ba/generated_random_walk_demo_map_30c610eda0ba_4conn_distinct_samecomp_seed2026_S_099f2f3a1837.json"
     },
     {
+      "scenario_id": "S_6e71c3d4ad84",
+      "map_source": "movingai",
+      "map_id": "maze512-1-0",
+      "map_width": 512,
+      "map_height": 512,
+      "agent_a_start": [
+        93,
+        25
+      ],
+      "agent_b_start": [
+        404,
+        113
+      ],
+      "start_seed": 2026,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "db625131d371b95561bb6df00e155a553721a1d1128f577f38bff9d13e2894d1",
+      "relative_path": "movingai/maze512-1-0/movingai_maze512-1-0_4conn_distinct_samecomp_seed2026_S_6e71c3d4ad84.json"
+    },
+    {
       "scenario_id": "SCN_001",
       "map_source": "movingai",
       "map_id": "maze512-1-6",
@@ -70,6 +93,29 @@
       "sampling_policy": "uniform_component_then_uniform_cells",
       "map_fingerprint": "b6974faa5e373fc7beb3422bd2cb37ca35eac448262932e5004bf4f26378dd77",
       "relative_path": "movingai/maze512-1-6/movingai_maze512-1-6_4conn_distinct_samecomp_seed2026_SCN_001.json"
+    },
+    {
+      "scenario_id": "S_98686f47eee1",
+      "map_source": "simple_test",
+      "map_id": "two_rooms_one_door_w11_h7",
+      "map_width": 11,
+      "map_height": 7,
+      "agent_a_start": [
+        3,
+        2
+      ],
+      "agent_b_start": [
+        7,
+        5
+      ],
+      "start_seed": 2026,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "14330dbccf582960427a0e6dd8539530777e356cf9af4c900ec8e53ec82f390f",
+      "relative_path": "simple_test/two_rooms_one_door_w11_h7/simple_test_two_rooms_one_door_w11_h7_4conn_distinct_samecomp_seed2026_S_98686f47eee1.json"
     }
   ]
 }

@@ -80,3 +80,25 @@ Manhattan distance is used:
 - The simulation core exposes a common strategy interface. Random Walk is implemented as the first baseline; BFS, DFS, and Frontier Exploration remain future work.
 - The current simulator uses endpoint-based discrete rendezvous checks after each joint time step; it does not model continuous motion between cells.
 - The current environment is static; moving obstacles and dynamic terrain are outside Version 1.0.
+
+## Dynamic simulation step limit (V1.5)
+
+The default dual-agent experiment step budget is `2n`, where `n` is the
+number of traversable cells in the actual four-connected component
+containing both initial positions. The simulator/environment computes this
+from the ground-truth map solely for termination control. The value is
+recorded in experiment metadata and is never passed to either agent policy
+or included in `AgentObservation`.
+
+If the two initial positions are in different components, the run is
+terminated as `UNREACHABLE` during initialization; no shared component
+size exists and the resolved step budget is recorded as zero. An explicit
+integer `simulation.max_steps` remains available for controlled software
+tests, but all standard experiment profiles use `"2n"`.
+
+`2n` is adopted as the study's common experimental time budget motivated
+by the stated Waiting-for-Mom bound. It is not asserted as a general
+rendezvous guarantee for BFS, DFS, Random Walk, or arbitrary connected
+mazes. One simulation step is one synchronous round in which both agents
+may each attempt one edge movement; therefore the cap counts rounds, not
+the sum of individual-agent moves.

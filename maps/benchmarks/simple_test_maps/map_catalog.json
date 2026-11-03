@@ -167,5 +167,18 @@
     "purpose": "非连通区域与不可达判断",
     "design": "两个房间被完整竖墙隔开，形成两个独立连通分量。用于测试连通分量分析、随机初始位置是否落在不同分量，以及不可达情况的终止处理。",
     "suggested_test_setup": "左侧可取 A=(2,3)，右侧可取 B=(8,3)，两者之间不存在路径。"
+  },
+  {
+    "map_id": "eight_cell_ring_w3_h3",
+    "category": "02_rendezvous",
+    "file": "maps/02_rendezvous/eight_cell_ring_w3_h3.map",
+    "width": 3,
+    "height": 3,
+    "free_cells": 8,
+    "blocked_cells": 1,
+    "connected_components_4_neighbor": 1,
+    "purpose": "八格环形通道与初始朝向影响",
+    "design": "3×3 栅格，仅中心格为障碍，其余 8 格构成一个四邻域简单环。用于比较左右优先 DFS/BFS 在不同初始朝向下的双智能体汇合表现。",
+    "suggested_test_setup": "A=(1,0)，B=(1,2)。A 左优先、B 右优先；初始朝向均为 up 时，两者沿环同向移动，可能完成遍历后仍未汇合；将 B 初始朝向改为 down 可测试方向校准。"
   }
 ]

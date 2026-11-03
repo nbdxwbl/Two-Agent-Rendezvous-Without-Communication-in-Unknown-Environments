@@ -178,5 +178,21 @@
     },
     "purpose": "测试狭窄通道中借助侧向空间会车或避让。",
     "expected_check": "检查移动冲突处理是否允许使用侧向扩展区域。"
+  },
+  {
+    "scenario_id": "S13_eight_cell_ring_heading",
+    "map_id": "eight_cell_ring_w3_h3",
+    "agents": {
+      "A_start": [
+        1,
+        0
+      ],
+      "B_start": [
+        1,
+        2
+      ]
+    },
+    "purpose": "验证初始朝向对双智能体左右优先 DFS/BFS 汇合结果的影响。",
+    "expected_check": "A 左优先、B 右优先且初始朝向均为 up 时，可能沿环同向完成遍历后仍未汇合；保持起点不变，将 B 初始朝向改为 down，可作为反向运动校准对照。"
   }
 ]

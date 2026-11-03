@@ -89,6 +89,7 @@ README 中的建议测试路径长度均以**四邻域移动**（上、下、左
 | `cross_intersection_w7_h7.map` | 十字路口；测试垂直方向接近中心格时的同格汇合与同步更新。 |
 | `two_rooms_one_door_w11_h7.map` | 两个房间由单格门连接；测试瓶颈占用、相向通行和通道冲突。 |
 | `corridor_with_passing_bay_w11_h5.map` | 主通道带侧向扩展区；测试会车、避让和局部绕行。 |
+| `eight_cell_ring_w3_h3.map` | 八格简单环；固定起点和左右优先策略，测试初始朝向对双智能体相遇/不相遇的影响。 |
 
 ### 03_pathfinding：基础寻路
 
@@ -141,7 +142,7 @@ README 中的建议测试路径长度均以**四邻域移动**（上、下、左
 ## 8. 推荐使用顺序
 
 1. 用 `single_cell`、`open`、`corridor` 测试地图读取与随机初始位置。
-2. 用 `adjacent_pair`、`cross_intersection` 测试汇合与冲突判断。
+2. 用 `adjacent_pair`、`cross_intersection`、`eight_cell_ring` 测试汇合、冲突和初始朝向敏感性。
 3. 用 `central_block_detour`、`forced_doorway` 测试基础寻路。
 4. 用 `t_junction`、`branching_tree`、`loop_two_routes` 测试前沿探索。
 5. 最后用 `disconnected_rooms`、`two_rooms_one_door`、`corridor_with_passing_bay` 测试连通性和复杂交互。

@@ -1,0 +1,44 @@
+{
+  "experiment_name": "eight_cell_ring_bfs_opposite_heading",
+  "map": {
+    "source": "simple_test",
+    "category": "02_rendezvous",
+    "map_name": "eight_cell_ring_w3_h3.map"
+  },
+  "scenario": {
+    "start_seed": null,
+    "require_distinct_starts": true,
+    "require_same_component": true,
+    "connectivity": 4,
+    "agent_a_start": [
+      1,
+      0
+    ],
+    "agent_b_start": [
+      1,
+      2
+    ]
+  },
+  "algorithms": {
+    "agent_a": {
+      "name": "bfs",
+      "handedness": "left",
+      "initial_heading": "up"
+    },
+    "agent_b": {
+      "name": "bfs",
+      "handedness": "right",
+      "initial_heading": "down"
+    }
+  },
+  "simulation": {
+    "max_steps": "2n",
+    "algorithm_seed": 2026
+  },
+  "visualization": {
+    "mode": "headless",
+    "interval_ms": 200,
+    "save_gif": false,
+    "gif_fps": 5
+  }
+}

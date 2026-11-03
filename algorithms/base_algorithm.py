@@ -16,6 +16,15 @@ class BaseAlgorithm(ABC):
         """Reset strategy-local state before a run; override when needed."""
         return None
 
+    @property
+    def is_complete(self) -> bool:
+        """Whether this policy has exhausted its currently reachable search.
+
+        Dual-agent simulation may continue returning WAIT after completion;
+        single-agent coverage experiments can use this flag as a stop signal.
+        """
+        return False
+
     def get_config(self) -> dict[str, object]:
         return {}
 

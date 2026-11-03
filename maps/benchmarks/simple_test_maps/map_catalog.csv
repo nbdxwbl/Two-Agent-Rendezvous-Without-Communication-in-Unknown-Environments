@@ -12,3 +12,4 @@ t_junction_w7_h7,04_frontier,t_junction_w7_h7.map,7,7,10,39,1,前沿分支选择
 branching_tree_w11_h9,04_frontier,branching_tree_w11_h9.map,11,9,17,82,1,多分支与死胡同探索,"建议从主干交汇点 (5,3) 开始，观察左右分支及上下主干的探索顺序。"
 loop_two_routes_w11_h9,04_frontier,loop_two_routes_w11_h9.map,11,9,28,71,1,环路与多条等价路线,"建议起点 (1,4)、终点 (9,4)，可经上侧或下侧绕行。"
 disconnected_rooms_w11_h7,05_connectivity,disconnected_rooms_w11_h7.map,11,7,40,37,2,非连通区域与不可达判断,"左侧可取 A=(2,3)，右侧可取 B=(8,3)，两者之间不存在路径。"
+eight_cell_ring_w3_h3,02_rendezvous,,3,3,8,1,1,,"A=(1,0)，B=(1,2)。A 左优先、B 右优先；初始朝向均为 up 时，两者沿环同向移动，可能完成遍历后仍未汇合；将 B 初始朝向改为 down 可测试方向校准。"

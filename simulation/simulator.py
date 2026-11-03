@@ -44,6 +44,19 @@ def _algorithm_name(algorithm: Any) -> str:
     return algorithm.__class__.__name__
 
 
+def _component_size(grid_map: GridMap, start: Position) -> int:
+    """Return the true four-connected free-cell component size for simulator control."""
+    pending = [start]
+    visited = {start}
+    while pending:
+        current = pending.pop()
+        for neighbor in grid_map.free_neighbors(current, connectivity=4):
+            if neighbor not in visited:
+                visited.add(neighbor)
+                pending.append(neighbor)
+    return len(visited)
+
+
 class Simulator:
     """Run two independent policies against one hidden ground-truth map.
 
@@ -53,7 +66,11 @@ class Simulator:
     synchronous decision and execution semantics.
     """
 
-    MODEL_VERSION = "1.0"
+    MODEL_VERSION = "1.1"
+
+    @staticmethod
+    def _component_size(grid_map: GridMap, start: Position) -> int:
+        return _component_size(grid_map, start)
 
     def __init__(
         self,
@@ -63,7 +80,7 @@ class Simulator:
         algorithm_a: Any,
         algorithm_b: Any,
         *,
-        max_steps: int = 1000,
+        max_steps: int | str = "2n",
         map_source: str = "unknown",
         map_id: str | None = None,
         scenario_id: str | None = None,
@@ -72,8 +89,14 @@ class Simulator:
         scenario_metadata: dict[str, Any] | None = None,
         recorder: Any | None = None,
     ) -> None:
-        if isinstance(max_steps, bool) or not isinstance(max_steps, Integral) or max_steps < 0:
-            raise ValueError("max_steps must be a non-negative integer.")
+        if isinstance(max_steps, str):
+            if max_steps.strip().lower() != "2n":
+                raise ValueError("max_steps string must be '2n'; otherwise provide a non-negative integer.")
+            dynamic_step_limit = True
+        else:
+            if isinstance(max_steps, bool) or not isinstance(max_steps, Integral) or max_steps < 0:
+                raise ValueError("max_steps must be '2n' or a non-negative integer.")
+            dynamic_step_limit = False
         if algorithm_seed is not None and (
             isinstance(algorithm_seed, bool)
             or not isinstance(algorithm_seed, Integral)
@@ -113,7 +136,19 @@ class Simulator:
         self.start_b = (int(start_b[0]), int(start_b[1]))
         self.algorithm_a = algorithm_a
         self.algorithm_b = algorithm_b
-        self.max_steps = int(max_steps)
+        self.component_size_a = self._component_size(self.grid_map, self.start_a)
+        self.component_size_b = self._component_size(self.grid_map, self.start_b)
+        self.same_start_component = self.component_size_a == self.component_size_b and self.grid_map.are_connected(
+            self.start_a, self.start_b, connectivity=4
+        )
+        self.common_component_size = self.component_size_a if self.same_start_component else None
+        self.step_limit_rule = "2n" if dynamic_step_limit else "fixed"
+        if dynamic_step_limit:
+            # The environment may inspect the ground-truth component size for
+            # termination control. This value is never included in AgentObservation.
+            self.max_steps = 2 * self.common_component_size if self.common_component_size is not None else 0
+        else:
+            self.max_steps = int(max_steps)
         self.algorithm_seed = None if algorithm_seed is None else int(algorithm_seed)
         self.scenario_id = scenario_id
         self.experiment_name = experiment_name or map_id or "unnamed_experiment"
@@ -216,6 +251,10 @@ class Simulator:
             "algorithm_a_config": self._algorithm_config(self.algorithm_a),
             "algorithm_b_config": self._algorithm_config(self.algorithm_b),
             "max_steps": self.max_steps,
+            "step_limit_rule": self.step_limit_rule,
+            "component_size_a": self.component_size_a,
+            "component_size_b": self.component_size_b,
+            "common_component_size_n": self.common_component_size,
             "model_assumptions": {
                 "movement": "four-neighbor",
                 "observation": "center plus orthogonal neighbors (five cells)",
@@ -234,7 +273,8 @@ class Simulator:
                 "agent_b_start", "algorithm_a", "algorithm_b", "algorithm_seed",
                 "agent_a_algorithm_seed", "agent_b_algorithm_seed",
                 "algorithm_a_config", "algorithm_b_config", "max_steps",
-                "model_assumptions",
+                "step_limit_rule", "component_size_a", "component_size_b",
+                "common_component_size_n", "model_assumptions",
             )
         }
         return metadata

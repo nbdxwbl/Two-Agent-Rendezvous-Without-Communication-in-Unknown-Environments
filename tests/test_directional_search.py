@@ -1,0 +1,233 @@
+from __future__ import annotations
+
+import numpy as np
+
+from algorithms.bfs import BreadthFirstExplorationPolicy
+from algorithms.dfs import DepthFirstExplorationPolicy
+from examples.run_experiment import _make_policy
+from maps.grid_map import GridMap
+from maps.map_generator import generate_empty_map
+from simulation.agent import Agent
+from simulation.environment import Environment
+from simulation.movement import resolve_action
+from simulation.records import Action
+
+
+def _observation(grid_map, position=(2, 2), agent_id="A", step=0):
+    environment = Environment(grid_map)
+    agent = Agent(agent_id, position)
+    agent.update_observation(environment.observe(position, observer_id=agent_id, step=step))
+    return agent.decision_view(step)
+
+
+def _run_single_agent(policy, grid_map, start, max_steps=2000):
+    environment = Environment(grid_map)
+    agent = Agent("A", start)
+    agent.update_observation(environment.observe(start, observer_id="A", step=0))
+    policy.reset(seed=17)
+    for step in range(max_steps):
+        if policy.is_complete:
+            break
+        observation = agent.decision_view(step)
+        action = policy.select_action(observation)
+        if action is Action.WAIT and policy.is_complete:
+            break
+        result = resolve_action(environment, "A", agent.position, action)
+        agent.apply_action_result(result)
+        next_step = step + 1
+        agent.update_observation(
+            environment.observe(agent.position, observer_id="A", step=next_step)
+        )
+    return agent, policy
+
+
+def test_dfs_moves_straight_before_first_wall_contact():
+    observation = _observation(generate_empty_map(5, 5))
+    assert DepthFirstExplorationPolicy("left", "up").select_action(observation) is Action.UP
+    assert DepthFirstExplorationPolicy("right", "up").select_action(observation) is Action.UP
+    assert DepthFirstExplorationPolicy("left", "right").select_action(observation) is Action.RIGHT
+    assert DepthFirstExplorationPolicy("right", "right").select_action(observation) is Action.RIGHT
+
+
+def test_dfs_turns_away_from_front_wall_to_establish_hand_side():
+    grid = np.zeros((5, 5), dtype=np.uint8)
+    grid[1, 2] = 1  # wall immediately ahead of (2, 2), heading UP
+    observation = _observation(GridMap(grid), position=(2, 2))
+    left = DepthFirstExplorationPolicy("left", "up")
+    right = DepthFirstExplorationPolicy("right", "up")
+    assert left.select_action(observation) is Action.RIGHT
+    assert right.select_action(observation) is Action.LEFT
+    assert left.wall_contacted and right.wall_contacted
+
+
+
+def test_dfs_root_can_explore_backward_when_no_parent_exists():
+    grid_map = GridMap(np.array([[1], [0], [0]], dtype=np.uint8))
+    observation = _observation(grid_map, position=(0, 1))
+    # Heading UP: LEFT, FORWARD and RIGHT are blocked; BACK is the only exit.
+    policy = DepthFirstExplorationPolicy("left", "up")
+    assert policy.select_action(observation) is Action.DOWN
+
+def test_bfs_moves_straight_before_first_wall_contact():
+    observation = _observation(generate_empty_map(5, 5))
+    assert BreadthFirstExplorationPolicy("left", "up").select_action(observation) is Action.UP
+    assert BreadthFirstExplorationPolicy("right", "up").select_action(observation) is Action.UP
+    assert BreadthFirstExplorationPolicy("left", "right").select_action(observation) is Action.RIGHT
+    assert BreadthFirstExplorationPolicy("right", "right").select_action(observation) is Action.RIGHT
+
+
+def test_bfs_turns_away_from_front_wall_to_establish_hand_side():
+    grid = np.zeros((5, 5), dtype=np.uint8)
+    grid[1, 2] = 1
+    observation = _observation(GridMap(grid), position=(2, 2))
+    left = BreadthFirstExplorationPolicy("left", "up")
+    right = BreadthFirstExplorationPolicy("right", "up")
+    assert left.select_action(observation) is Action.RIGHT
+    assert right.select_action(observation) is Action.LEFT
+    assert left.wall_contacted and right.wall_contacted
+
+
+def test_existing_hand_side_wall_activates_wall_following_without_turning():
+    grid = np.zeros((5, 5), dtype=np.uint8)
+    grid[2, 1] = 1  # wall immediately to the left while heading UP
+    observation = _observation(GridMap(grid), position=(2, 2))
+    dfs = DepthFirstExplorationPolicy("left", "up")
+    bfs = BreadthFirstExplorationPolicy("left", "up")
+    assert dfs.select_action(observation) is Action.UP
+    assert bfs.select_action(observation) is Action.UP
+    assert dfs.wall_contacted and bfs.wall_contacted
+
+
+def test_left_hand_alignment_keeps_a_continuous_front_wall_on_the_left():
+    grid = np.zeros((5, 5), dtype=np.uint8)
+    grid[1, 1:4] = 1  # continuous horizontal wall
+    environment = Environment(GridMap(grid))
+    agent = Agent("A", (2, 2))
+    agent.update_observation(environment.observe(agent.position, observer_id="A", step=0))
+    policy = DepthFirstExplorationPolicy("left", "up")
+    action = policy.select_action(agent.decision_view(0))
+    assert action is Action.RIGHT
+    result = resolve_action(environment, "A", agent.position, action)
+    agent.apply_action_result(result)
+    agent.update_observation(environment.observe(agent.position, observer_id="A", step=1))
+    next_action = policy.select_action(agent.decision_view(1))
+    assert next_action is Action.RIGHT  # continue along the wall
+    assert agent.decision_view(1).known_map[(3, 1)].name == "OBSTACLE"
+
+
+def test_dfs_uses_parent_stack_to_backtrack_and_cover_connected_map():
+    grid_map = generate_empty_map(5, 5)
+    agent, policy = _run_single_agent(DepthFirstExplorationPolicy("left", "up"), grid_map, (2, 2))
+    assert policy.is_complete
+    assert agent.visited_cells == set(grid_map.free_positions())
+    assert len(policy.parent_map) == grid_map.free_cell_count
+    assert len(policy.search_stack) == 1
+
+
+def test_bfs_separates_queue_expansion_from_physical_path_and_covers_map():
+    grid_map = generate_empty_map(5, 5)
+    agent, policy = _run_single_agent(BreadthFirstExplorationPolicy("left", "up"), grid_map, (2, 2))
+    assert policy.is_complete
+    assert agent.visited_cells == set(grid_map.free_positions())
+    assert len(policy.parent_map) == grid_map.free_cell_count
+    # Physical movement includes travel between queued nodes, not just queue insertions.
+    assert agent.move_count >= grid_map.free_cell_count - 1
+
+
+def test_dfs_and_bfs_keep_private_independent_search_state():
+    left = DepthFirstExplorationPolicy("left")
+    right = DepthFirstExplorationPolicy("right")
+    observation_a = _observation(generate_empty_map(5, 5), agent_id="A")
+    observation_b = _observation(generate_empty_map(5, 5), agent_id="B")
+    left.select_action(observation_a)
+    right.select_action(observation_b)
+    assert left._discovered is not right._discovered
+    assert left._stack is not right._stack
+
+    bfs_a = BreadthFirstExplorationPolicy("left")
+    bfs_b = BreadthFirstExplorationPolicy("right")
+    bfs_a.select_action(observation_a)
+    bfs_b.select_action(observation_b)
+    assert bfs_a._queue is not bfs_b._queue
+    assert bfs_a._approach_seen is not bfs_b._approach_seen
+    assert bfs_a._discovered is not bfs_b._discovered
+
+
+def test_bfs_and_dfs_are_registered_in_experiment_factory():
+    assert isinstance(_make_policy({"name": "dfs_left"}), DepthFirstExplorationPolicy)
+    assert isinstance(_make_policy({"name": "dfs", "handedness": "right"}), DepthFirstExplorationPolicy)
+    assert isinstance(_make_policy({"name": "bfs_left"}), BreadthFirstExplorationPolicy)
+    assert isinstance(_make_policy({"name": "bfs", "handedness": "right"}), BreadthFirstExplorationPolicy)
+
+
+def test_policy_config_records_orientation_and_priority():
+    dfs = DepthFirstExplorationPolicy("right", "left").get_config()
+    bfs = BreadthFirstExplorationPolicy("left", "down").get_config()
+    assert dfs["branch_order"] == "right_forward_left"
+    assert dfs["initial_heading"] == "left"
+    assert dfs["initial_motion"] == "straight_until_front_wall_or_known_loop"
+    assert bfs["neighbor_order"] == "left_forward_right_back"
+    assert bfs["initial_heading"] == "down"
+    assert bfs["initial_motion"] == "straight_until_front_wall_or_known_loop"
+
+
+def test_eight_cell_ring_reproduces_initial_heading_sensitivity():
+    from pathlib import Path
+    from maps.map_loader import load_movingai_map
+    from simulation.records import SimulationStatus
+    from simulation.simulator import Simulator
+
+    ring_path = (
+        Path(__file__).resolve().parents[1]
+        / "maps" / "benchmarks" / "simple_test_maps" / "maps"
+        / "02_rendezvous" / "eight_cell_ring_w3_h3.map"
+    )
+    grid_map = load_movingai_map(ring_path)
+    assert grid_map.free_cell_count == 8
+    assert len(grid_map.connected_components(4)) == 1
+
+    for policy_type in (DepthFirstExplorationPolicy, BreadthFirstExplorationPolicy):
+        same_direction = Simulator(
+            grid_map,
+            (1, 0),
+            (1, 2),
+            policy_type("left", "up"),
+            policy_type("right", "up"),
+            max_steps=80,
+            algorithm_seed=2026,
+        )
+        same_summary = same_direction.run()
+        assert same_summary.status is SimulationStatus.TIMEOUT
+        assert same_direction.agent_a is not None and same_direction.agent_b is not None
+        assert len(same_direction.agent_a.visited_cells) == 8
+        assert len(same_direction.agent_b.visited_cells) == 8
+
+        calibrated = Simulator(
+            grid_map,
+            (1, 0),
+            (1, 2),
+            policy_type("left", "up"),
+            policy_type("right", "down"),
+            max_steps=80,
+            algorithm_seed=2026,
+        )
+        calibrated_summary = calibrated.run()
+        assert calibrated_summary.status.is_success
+
+
+def test_single_agent_runner_supports_dfs_and_bfs_coverage_baselines():
+    from experiments.single_agent_runner import run_single_agent_exploration
+
+    grid_map = generate_empty_map(4, 4)
+    for policy in (
+        DepthFirstExplorationPolicy("left", "up"),
+        DepthFirstExplorationPolicy("right", "down"),
+        BreadthFirstExplorationPolicy("left", "up"),
+        BreadthFirstExplorationPolicy("right", "down"),
+    ):
+        result = run_single_agent_exploration(
+            grid_map, (1, 1), policy, max_steps=1000, seed=2026
+        )
+        assert result.completed
+        assert result.coverage_ratio == 1.0
+        assert result.unique_visited_cells == grid_map.free_cell_count

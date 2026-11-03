@@ -73,3 +73,27 @@ def test_exploration_regions_use_distinct_tints_and_routes_have_outlines():
     assert line_colors.count("#202733") == 2  # Dark route underlays
     assert "#D9485F" in line_colors
     assert "#1677C8" in line_colors
+
+
+def test_gif_export_uses_agg_without_pyplot_window(tmp_path, monkeypatch):
+    import matplotlib.pyplot as plt
+
+    def fail_if_gui_figure_is_created(*args, **kwargs):
+        raise AssertionError("GIF export must not create a pyplot/Tk window")
+
+    monkeypatch.setattr(plt, "subplots", fail_if_gui_figure_is_created)
+    grid_map = generate_empty_map(5, 3)
+    simulator = Simulator(
+        grid_map,
+        (1, 1),
+        (3, 1),
+        FixedPolicy(Action.RIGHT),
+        FixedPolicy(Action.LEFT),
+        max_steps="2n",
+    )
+    simulator.run()
+    output = save_simulation_gif(
+        grid_map, simulator.step_records, tmp_path / "agg_history.gif", fps=2
+    )
+    assert output.is_file()
+    assert output.stat().st_size > 0

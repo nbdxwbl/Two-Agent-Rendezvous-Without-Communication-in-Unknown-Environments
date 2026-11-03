@@ -37,8 +37,12 @@ class ExperimentConfig:
                 raise ValueError(f"Configuration section {section!r} must be an object.")
         if data["map"].get("source") not in {"generated", "simple_test", "movingai"}:
             raise ValueError("map.source must be generated, simple_test, or movingai.")
-        if int(data["simulation"].get("max_steps", 0)) < 0:
-            raise ValueError("simulation.max_steps must be non-negative.")
+        max_steps = data["simulation"].get("max_steps", "2n")
+        if isinstance(max_steps, str):
+            if max_steps.strip().lower() != "2n":
+                raise ValueError("simulation.max_steps must be '2n' or a non-negative integer.")
+        elif isinstance(max_steps, bool) or not isinstance(max_steps, int) or max_steps < 0:
+            raise ValueError("simulation.max_steps must be '2n' or a non-negative integer.")
         mode = data["visualization"].get("mode", "headless")
         if mode not in {"headless", "live", "step", "gif"}:
             raise ValueError("visualization.mode must be headless, live, step, or gif.")

@@ -24,7 +24,7 @@ from visualization.map_visualizer import save_map_preview
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 # Choose: "simple_test", "movingai", or "generated".
-MAP_SOURCE = "simple_test"
+MAP_SOURCE = "movingai"
 
 # Used when MAP_SOURCE == "simple_test".
 MAP_CATEGORY = "02_rendezvous"
@@ -32,8 +32,8 @@ MAP_NAME = "cross_intersection_w7_h7.map"
 
 # Used when MAP_SOURCE == "movingai".
 # Set these to the category folder and exact .map filename you downloaded.
-MOVINGAI_CATEGORY = "random"
-MOVINGAI_MAP_NAME = "replace_with_your_movingai_map.map"
+MOVINGAI_CATEGORY = "maze-map"
+MOVINGAI_MAP_NAME = "maze512-1-0.map"
 
 # Special terrain must be assigned deliberately if present in the map.
 # Example only: {"S": 0, "W": 1} means swamp is treated as free and water blocked.

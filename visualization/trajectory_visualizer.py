@@ -284,13 +284,23 @@ def create_simulation_animation(
     *,
     interval_ms: int = 250,
     repeat: bool = False,
+    headless: bool = False,
 ):
-    """Create and return (figure, animation) for replay or GIF export."""
-    import matplotlib.pyplot as plt
+    """Create and return (figure, animation) for replay or GIF export.
 
+    Set headless=True for file export. This creates a FigureCanvasAgg directly
+    and does not initialize Tk/Tcl or any interactive GUI backend.
+    """
     normalized = _normalize_records(records)
     frames = _frame_states(grid_map, normalized)
-    figure, axes = plt.subplots(1, 3, figsize=(14, 5))
+    if headless:
+        from matplotlib.backends.backend_agg import FigureCanvasAgg
+        figure = Figure(figsize=(14, 5))
+        FigureCanvasAgg(figure)
+        axes = figure.subplots(1, 3)
+    else:
+        import matplotlib.pyplot as plt
+        figure, axes = plt.subplots(1, 3, figsize=(14, 5))
 
     def update(index: int):
         _draw_frame(figure, axes, grid_map, frames[index])
@@ -318,15 +328,14 @@ def save_simulation_gif(
     """Export an existing run history to GIF without re-running any policy."""
     if fps <= 0:
         raise ValueError("fps must be positive.")
-    import matplotlib.pyplot as plt
-
     path = Path(output_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     figure, animation = create_simulation_animation(
-        grid_map, records, interval_ms=max(1, int(1000 / fps)), repeat=False
+        grid_map, records, interval_ms=max(1, int(1000 / fps)), repeat=False,
+        headless=True,
     )
     animation.save(path, writer=PillowWriter(fps=fps))
-    plt.close(figure)
+    figure.clear()
     return path
 
 
