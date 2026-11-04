@@ -56,6 +56,7 @@ class GridMap(BaseMap):
         total = self.width * self.height
         free = self.free_cell_count
         blocked = total - free
+        component_count = len(self.connected_components(4))
         return {
             "width": self.width,
             "height": self.height,
@@ -63,5 +64,6 @@ class GridMap(BaseMap):
             "free_cells": free,
             "blocked_cells": blocked,
             "obstacle_ratio": blocked / total,
-            "connected_components_4": len(self.connected_components(4)),
+            "connected_components_4": component_count,
+            "fully_connected_4": component_count <= 1,
         }

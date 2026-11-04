@@ -1,0 +1,616 @@
+{
+  "registry_version": "1.1",
+  "project": "未知环境无通信双智能体汇合策略研究与仿真",
+  "coordinate_convention": "(x, y), origin at upper-left; grid indexing is grid[y, x].",
+  "movement_connectivity": 4,
+  "symbol_policy": {
+    ".": "free",
+    "G": "free",
+    "@": "blocked",
+    "O": "blocked",
+    "T": "blocked",
+    "S": "requires explicit mapping",
+    "W": "requires explicit mapping"
+  },
+  "active_map_count": 9,
+  "archived_reference_count": 3,
+  "maps": [
+    {
+      "map_id": "maze_corridor1_32",
+      "name": "maze_corridor1_32",
+      "category": "maze",
+      "path": "benchmarks/movingai/maze/maze_corridor1_32.map",
+      "active": true,
+      "status": "curated_active",
+      "width": 32,
+      "height": 32,
+      "connectivity_model": 4,
+      "metrics": {
+        "width": 32,
+        "height": 32,
+        "total_cells": 1024,
+        "free_cells": 469,
+        "blocked_cells": 555,
+        "effective_blocked_ratio": 0.541992,
+        "free_ratio": 0.458008,
+        "connected_components_4": 1,
+        "largest_component_ratio": 1.0,
+        "dead_end_ratio": 0.108742,
+        "junction_ratio": 0.098081,
+        "open_cell_ratio": 0.006397
+      },
+      "source": {
+        "dataset": "Moving AI 2D Pathfinding Benchmarks",
+        "source_file": "maze512-1-3.map",
+        "source_url": "https://movingai.com/benchmarks/maze/index.html",
+        "source_sha256": "1ad023b51a348bcbbe296292b03b65ba9ad4d8713f0730679c315d7ba738715d",
+        "license": "Open Data Commons Attribution License (ODC-By)",
+        "citation": "Sturtevant, N. (2012). Benchmarks for Grid-Based Pathfinding. Transactions on Computational Intelligence and AI in Games, 4(2), 144-148.",
+        "nominal_corridor_width": 1
+      },
+      "derivation": {
+        "operation": "crop_without_resampling",
+        "crop_origin_xy": [
+          224,
+          272
+        ],
+        "crop_width": 32,
+        "crop_height": 32,
+        "connectivity": "4-neighbour",
+        "largest_component_retained": true,
+        "disconnected_free_cells_converted_to_obstacles": 45,
+        "free_cells_before_component_filter": 514,
+        "free_cells_after_component_filter": 469,
+        "note": "Derived research subset; not an original official MovingAI map. Original cell scale is preserved; no resize/interpolation."
+      },
+      "map_sha256": "73102afaed102f5ebdee85051b7d8b2720c07cacf7c2008af8435d1d0c9fabde"
+    },
+    {
+      "map_id": "maze_corridor2_48",
+      "name": "maze_corridor2_48",
+      "category": "maze",
+      "path": "benchmarks/movingai/maze/maze_corridor2_48.map",
+      "active": true,
+      "status": "curated_active",
+      "width": 48,
+      "height": 48,
+      "connectivity_model": 4,
+      "metrics": {
+        "width": 48,
+        "height": 48,
+        "total_cells": 2304,
+        "free_cells": 1411,
+        "blocked_cells": 893,
+        "effective_blocked_ratio": 0.387587,
+        "free_ratio": 0.612413,
+        "connected_components_4": 1,
+        "largest_component_ratio": 1.0,
+        "dead_end_ratio": 0.004961,
+        "junction_ratio": 0.829908,
+        "open_cell_ratio": 0.117647
+      },
+      "source": {
+        "dataset": "Moving AI 2D Pathfinding Benchmarks",
+        "source_file": "maze512-2-1.map",
+        "source_url": "https://movingai.com/benchmarks/maze/index.html",
+        "source_sha256": "b060978c9ed7fe75ef7ce86d7c1c64a0b31857b148e69afbdee09eba6ba4a4ba",
+        "license": "Open Data Commons Attribution License (ODC-By)",
+        "citation": "Sturtevant, N. (2012). Benchmarks for Grid-Based Pathfinding. Transactions on Computational Intelligence and AI in Games, 4(2), 144-148.",
+        "nominal_corridor_width": 2
+      },
+      "derivation": {
+        "operation": "crop_without_resampling",
+        "crop_origin_xy": [
+          464,
+          464
+        ],
+        "crop_width": 48,
+        "crop_height": 48,
+        "connectivity": "4-neighbour",
+        "largest_component_retained": true,
+        "disconnected_free_cells_converted_to_obstacles": 131,
+        "free_cells_before_component_filter": 1542,
+        "free_cells_after_component_filter": 1411,
+        "note": "Derived research subset; not an original official MovingAI map. Original cell scale is preserved; no resize/interpolation."
+      },
+      "map_sha256": "5ef2a3ffc2746752a7fae38cee19bb0be9de84901a9c44886f14998a445d154c"
+    },
+    {
+      "map_id": "maze_corridor4_64",
+      "name": "maze_corridor4_64",
+      "category": "maze",
+      "path": "benchmarks/movingai/maze/maze_corridor4_64.map",
+      "active": true,
+      "status": "curated_active",
+      "width": 64,
+      "height": 64,
+      "connectivity_model": 4,
+      "metrics": {
+        "width": 64,
+        "height": 64,
+        "total_cells": 4096,
+        "free_cells": 3100,
+        "blocked_cells": 996,
+        "effective_blocked_ratio": 0.243164,
+        "free_ratio": 0.756836,
+        "connected_components_4": 1,
+        "largest_component_ratio": 1.0,
+        "dead_end_ratio": 0.000645,
+        "junction_ratio": 0.950323,
+        "open_cell_ratio": 0.515484
+      },
+      "source": {
+        "dataset": "Moving AI 2D Pathfinding Benchmarks",
+        "source_file": "maze512-4-1.map",
+        "source_url": "https://movingai.com/benchmarks/maze/index.html",
+        "source_sha256": "ed3728f66ec3997e092407fe5930ecdb6560557560af6c09b881652511c1042a",
+        "license": "Open Data Commons Attribution License (ODC-By)",
+        "citation": "Sturtevant, N. (2012). Benchmarks for Grid-Based Pathfinding. Transactions on Computational Intelligence and AI in Games, 4(2), 144-148.",
+        "nominal_corridor_width": 4
+      },
+      "derivation": {
+        "operation": "crop_without_resampling",
+        "crop_origin_xy": [
+          400,
+          448
+        ],
+        "crop_width": 64,
+        "crop_height": 64,
+        "connectivity": "4-neighbour",
+        "largest_component_retained": true,
+        "disconnected_free_cells_converted_to_obstacles": 177,
+        "free_cells_before_component_filter": 3277,
+        "free_cells_after_component_filter": 3100,
+        "note": "Derived research subset; not an original official MovingAI map. Original cell scale is preserved; no resize/interpolation."
+      },
+      "map_sha256": "fff57e8be1d60d1c499a3f897bf15b724cb01ab04613bb8367f06cb2169d557a"
+    },
+    {
+      "map_id": "random_low_32",
+      "name": "random_low_32",
+      "category": "random",
+      "path": "benchmarks/movingai/random/random_low_32.map",
+      "active": true,
+      "status": "curated_active",
+      "width": 32,
+      "height": 32,
+      "connectivity_model": 4,
+      "metrics": {
+        "width": 32,
+        "height": 32,
+        "total_cells": 1024,
+        "free_cells": 920,
+        "blocked_cells": 104,
+        "effective_blocked_ratio": 0.101562,
+        "free_ratio": 0.898438,
+        "connected_components_4": 1,
+        "largest_component_ratio": 1.0,
+        "dead_end_ratio": 0.019565,
+        "junction_ratio": 0.907609,
+        "open_cell_ratio": 0.601087
+      },
+      "source": {
+        "dataset": "Moving AI 2D Pathfinding Benchmarks",
+        "source_file": "random512-10-0.map",
+        "source_url": "https://movingai.com/benchmarks/random/index.html",
+        "source_sha256": "0273c97b3c6ef6720212017bc6ec996beb4aebe711397a8aca84f5e86d92ab7b",
+        "license": "Open Data Commons Attribution License (ODC-By)",
+        "citation": "Sturtevant, N. (2012). Benchmarks for Grid-Based Pathfinding. Transactions on Computational Intelligence and AI in Games, 4(2), 144-148.",
+        "nominal_source_obstacle_percent": 10,
+        "symbol_policy": {
+          "dot_G": "free",
+          "at_O_T": "blocked"
+        },
+        "nominal_percent_is_source_at_symbol_fraction": true
+      },
+      "derivation": {
+        "operation": "crop_without_resampling",
+        "crop_origin_xy": [
+          464,
+          352
+        ],
+        "crop_width": 32,
+        "crop_height": 32,
+        "connectivity": "4-neighbour",
+        "largest_component_retained": true,
+        "disconnected_free_cells_converted_to_obstacles": 0,
+        "free_cells_before_component_filter": 920,
+        "free_cells_after_component_filter": 920,
+        "note": "Derived research subset; not an original official MovingAI map. Original cell scale is preserved; no resize/interpolation."
+      },
+      "map_sha256": "0cf6736a01ab367da01ab6e310b2a0821ebbfb5138c15b57d8d5b5978eb87a7f"
+    },
+    {
+      "map_id": "random_medium_48",
+      "name": "random_medium_48",
+      "category": "random",
+      "path": "benchmarks/movingai/random/random_medium_48.map",
+      "active": true,
+      "status": "curated_active",
+      "width": 48,
+      "height": 48,
+      "connectivity_model": 4,
+      "metrics": {
+        "width": 48,
+        "height": 48,
+        "total_cells": 2304,
+        "free_cells": 1727,
+        "blocked_cells": 577,
+        "effective_blocked_ratio": 0.250434,
+        "free_ratio": 0.749566,
+        "connected_components_4": 1,
+        "largest_component_ratio": 1.0,
+        "dead_end_ratio": 0.052113,
+        "junction_ratio": 0.719745,
+        "open_cell_ratio": 0.293573
+      },
+      "source": {
+        "dataset": "Moving AI 2D Pathfinding Benchmarks",
+        "source_file": "random512-25-0.map",
+        "source_url": "https://movingai.com/benchmarks/random/index.html",
+        "source_sha256": "f69188d175cb09067ff91b9b6c06387cf5ad0f7c714b49408d027c3cd2b97e2a",
+        "license": "Open Data Commons Attribution License (ODC-By)",
+        "citation": "Sturtevant, N. (2012). Benchmarks for Grid-Based Pathfinding. Transactions on Computational Intelligence and AI in Games, 4(2), 144-148.",
+        "nominal_source_obstacle_percent": 25,
+        "symbol_policy": {
+          "dot_G": "free",
+          "at_O_T": "blocked"
+        },
+        "nominal_percent_is_source_at_symbol_fraction": true
+      },
+      "derivation": {
+        "operation": "crop_without_resampling",
+        "crop_origin_xy": [
+          112,
+          208
+        ],
+        "crop_width": 48,
+        "crop_height": 48,
+        "connectivity": "4-neighbour",
+        "largest_component_retained": true,
+        "disconnected_free_cells_converted_to_obstacles": 0,
+        "free_cells_before_component_filter": 1727,
+        "free_cells_after_component_filter": 1727,
+        "note": "Derived research subset; not an original official MovingAI map. Original cell scale is preserved; no resize/interpolation."
+      },
+      "map_sha256": "b71a4bf3ce63645b7751064327839677da5e91eb72b58c8a2b0014acaa7f53d3"
+    },
+    {
+      "map_id": "random_high_64",
+      "name": "random_high_64",
+      "category": "random",
+      "path": "benchmarks/movingai/random/random_high_64.map",
+      "active": true,
+      "status": "curated_active",
+      "width": 64,
+      "height": 64,
+      "connectivity_model": 4,
+      "metrics": {
+        "width": 64,
+        "height": 64,
+        "total_cells": 4096,
+        "free_cells": 1632,
+        "blocked_cells": 2464,
+        "effective_blocked_ratio": 0.601562,
+        "free_ratio": 0.398438,
+        "connected_components_4": 1,
+        "largest_component_ratio": 1.0,
+        "dead_end_ratio": 0.126838,
+        "junction_ratio": 0.534314,
+        "open_cell_ratio": 0.145221
+      },
+      "source": {
+        "dataset": "Moving AI 2D Pathfinding Benchmarks",
+        "source_file": "random512-40-0.map",
+        "source_url": "https://movingai.com/benchmarks/random/index.html",
+        "source_sha256": "fa935ba83418f87edce1c03d8da10f337ddbb7f6c0b66bd80c0bec1876d17d62",
+        "license": "Open Data Commons Attribution License (ODC-By)",
+        "citation": "Sturtevant, N. (2012). Benchmarks for Grid-Based Pathfinding. Transactions on Computational Intelligence and AI in Games, 4(2), 144-148.",
+        "nominal_source_obstacle_percent": 40,
+        "symbol_policy": {
+          "dot_G": "free",
+          "at_O_T": "blocked"
+        },
+        "nominal_percent_is_source_at_symbol_fraction": true
+      },
+      "derivation": {
+        "operation": "crop_without_resampling",
+        "crop_origin_xy": [
+          144,
+          16
+        ],
+        "crop_width": 64,
+        "crop_height": 64,
+        "connectivity": "4-neighbour",
+        "largest_component_retained": true,
+        "disconnected_free_cells_converted_to_obstacles": 21,
+        "free_cells_before_component_filter": 1653,
+        "free_cells_after_component_filter": 1632,
+        "note": "Derived research subset; not an original official MovingAI map. Original cell scale is preserved; no resize/interpolation."
+      },
+      "map_sha256": "00bc8dec15f514d1fdf2cfb02542971308c68506c4adff483299875aaf747d0d"
+    },
+    {
+      "map_id": "rooms_8_32",
+      "name": "rooms_8_32",
+      "category": "rooms",
+      "path": "benchmarks/movingai/rooms/rooms_8_32.map",
+      "active": true,
+      "status": "curated_active",
+      "width": 32,
+      "height": 32,
+      "connectivity_model": 4,
+      "metrics": {
+        "width": 32,
+        "height": 32,
+        "total_cells": 1024,
+        "free_cells": 809,
+        "blocked_cells": 215,
+        "effective_blocked_ratio": 0.209961,
+        "free_ratio": 0.790039,
+        "connected_components_4": 1,
+        "largest_component_ratio": 1.0,
+        "dead_end_ratio": 0.00618,
+        "junction_ratio": 0.893696,
+        "open_cell_ratio": 0.546354
+      },
+      "source": {
+        "dataset": "Moving AI 2D Pathfinding Benchmarks",
+        "source_file": "8room_000.map",
+        "source_url": "https://movingai.com/benchmarks/room/index.html",
+        "source_sha256": "1a3178bdab01c6e20d6a4271cbf8af495eb17a62ccc27cae169167ca6b9a5b1a",
+        "license": "Open Data Commons Attribution License (ODC-By)",
+        "citation": "Sturtevant, N. (2012). Benchmarks for Grid-Based Pathfinding. Transactions on Computational Intelligence and AI in Games, 4(2), 144-148.",
+        "nominal_room_size": 8
+      },
+      "derivation": {
+        "operation": "crop_without_resampling",
+        "crop_origin_xy": [
+          144,
+          288
+        ],
+        "crop_width": 32,
+        "crop_height": 32,
+        "connectivity": "4-neighbour",
+        "largest_component_retained": true,
+        "disconnected_free_cells_converted_to_obstacles": 0,
+        "free_cells_before_component_filter": 809,
+        "free_cells_after_component_filter": 809,
+        "note": "Derived research subset; not an original official MovingAI map. Original cell scale is preserved; no resize/interpolation."
+      },
+      "map_sha256": "89c9d7a1aaf017fc7c0e4e43574e82bc14558757ebae82762e89f566f183c1a9"
+    },
+    {
+      "map_id": "rooms_16_48",
+      "name": "rooms_16_48",
+      "category": "rooms",
+      "path": "benchmarks/movingai/rooms/rooms_16_48.map",
+      "active": true,
+      "status": "curated_active",
+      "width": 48,
+      "height": 48,
+      "connectivity_model": 4,
+      "metrics": {
+        "width": 48,
+        "height": 48,
+        "total_cells": 2304,
+        "free_cells": 2036,
+        "blocked_cells": 268,
+        "effective_blocked_ratio": 0.116319,
+        "free_ratio": 0.883681,
+        "connected_components_4": 1,
+        "largest_component_ratio": 1.0,
+        "dead_end_ratio": 0.001473,
+        "junction_ratio": 0.979371,
+        "open_cell_ratio": 0.753929
+      },
+      "source": {
+        "dataset": "Moving AI 2D Pathfinding Benchmarks",
+        "source_file": "16room_000.map",
+        "source_url": "https://movingai.com/benchmarks/room/index.html",
+        "source_sha256": "828a65b6b6c3f5ae453c170433d89281a05551d170f111398bfb635b57ba2fae",
+        "license": "Open Data Commons Attribution License (ODC-By)",
+        "citation": "Sturtevant, N. (2012). Benchmarks for Grid-Based Pathfinding. Transactions on Computational Intelligence and AI in Games, 4(2), 144-148.",
+        "nominal_room_size": 16
+      },
+      "derivation": {
+        "operation": "crop_without_resampling",
+        "crop_origin_xy": [
+          256,
+          464
+        ],
+        "crop_width": 48,
+        "crop_height": 48,
+        "connectivity": "4-neighbour",
+        "largest_component_retained": true,
+        "disconnected_free_cells_converted_to_obstacles": 0,
+        "free_cells_before_component_filter": 2036,
+        "free_cells_after_component_filter": 2036,
+        "note": "Derived research subset; not an original official MovingAI map. Original cell scale is preserved; no resize/interpolation."
+      },
+      "map_sha256": "c197671cc39b965c17f480d55f29329f186e779496ec250008135f5d0515e120"
+    },
+    {
+      "map_id": "rooms_32_64",
+      "name": "rooms_32_64",
+      "category": "rooms",
+      "path": "benchmarks/movingai/rooms/rooms_32_64.map",
+      "active": true,
+      "status": "curated_active",
+      "width": 64,
+      "height": 64,
+      "connectivity_model": 4,
+      "metrics": {
+        "width": 64,
+        "height": 64,
+        "total_cells": 4096,
+        "free_cells": 3852,
+        "blocked_cells": 244,
+        "effective_blocked_ratio": 0.05957,
+        "free_ratio": 0.94043,
+        "connected_components_4": 1,
+        "largest_component_ratio": 1.0,
+        "dead_end_ratio": 0.0,
+        "junction_ratio": 0.989097,
+        "open_cell_ratio": 0.817757
+      },
+      "source": {
+        "dataset": "Moving AI 2D Pathfinding Benchmarks",
+        "source_file": "32room_000.map",
+        "source_url": "https://movingai.com/benchmarks/room/index.html",
+        "source_sha256": "d19428949831976ebd969e84d0d9b4c5004a5492c394936f30a7180e38d67921",
+        "license": "Open Data Commons Attribution License (ODC-By)",
+        "citation": "Sturtevant, N. (2012). Benchmarks for Grid-Based Pathfinding. Transactions on Computational Intelligence and AI in Games, 4(2), 144-148.",
+        "nominal_room_size": 32
+      },
+      "derivation": {
+        "operation": "crop_without_resampling",
+        "crop_origin_xy": [
+          304,
+          48
+        ],
+        "crop_width": 64,
+        "crop_height": 64,
+        "connectivity": "4-neighbour",
+        "largest_component_retained": true,
+        "disconnected_free_cells_converted_to_obstacles": 0,
+        "free_cells_before_component_filter": 3852,
+        "free_cells_after_component_filter": 3852,
+        "note": "Derived research subset; not an original official MovingAI map. Original cell scale is preserved; no resize/interpolation."
+      },
+      "map_sha256": "ce956f0d7d1366991476d9c9bec654cc9683e05e209822cc8a98ba5ee3387891"
+    },
+    {
+      "map_id": "archive_maze_512",
+      "name": "maze_reference_512.map",
+      "category": "maze",
+      "path": "benchmarks/movingai/source_archive/maze/maze512-1-0.map",
+      "active": false,
+      "status": "archived_reference_only",
+      "width": 512,
+      "height": 512,
+      "connectivity_model": 4,
+      "metrics": {
+        "width": 512,
+        "height": 512,
+        "total_cells": 262144,
+        "free_cells": 131071,
+        "blocked_cells": 131073,
+        "effective_blocked_ratio": 0.500004,
+        "free_ratio": 0.499996,
+        "connected_components_4": 1,
+        "largest_component_ratio": 1.0,
+        "dead_end_ratio": 0.093247,
+        "junction_ratio": 0.087784,
+        "open_cell_ratio": 0.005447
+      },
+      "source": {
+        "dataset": "Moving AI 2D Pathfinding Benchmarks",
+        "source_file": "maze512-1-0.map",
+        "source_url": "https://movingai.com/benchmarks/maze/index.html",
+        "source_sha256": "2d7644933ae9f3f492254c23b75bf0fef8e0a99700924ce6e409671d915d97b7",
+        "license": "Open Data Commons Attribution License (ODC-By)",
+        "citation": "Sturtevant, N. (2012). Benchmarks for Grid-Based Pathfinding. Transactions on Computational Intelligence and AI in Games, 4(2), 144-148."
+      },
+      "derivation": {
+        "operation": "unaltered_original_copy",
+        "note": "Retained only for provenance/reference; excluded from active experiment selection."
+      },
+      "map_sha256": "2d7644933ae9f3f492254c23b75bf0fef8e0a99700924ce6e409671d915d97b7"
+    },
+    {
+      "map_id": "archive_random_512",
+      "name": "random_reference_512.map",
+      "category": "random",
+      "path": "benchmarks/movingai/source_archive/random/random512-25-0.map",
+      "active": false,
+      "status": "archived_reference_only",
+      "width": 512,
+      "height": 512,
+      "connectivity_model": 4,
+      "metrics": {
+        "width": 512,
+        "height": 512,
+        "total_cells": 262144,
+        "free_cells": 195313,
+        "blocked_cells": 66831,
+        "effective_blocked_ratio": 0.25494,
+        "free_ratio": 0.74506,
+        "connected_components_4": 1,
+        "largest_component_ratio": 1.0,
+        "dead_end_ratio": 0.046377,
+        "junction_ratio": 0.740442,
+        "open_cell_ratio": 0.315647
+      },
+      "source": {
+        "dataset": "Moving AI 2D Pathfinding Benchmarks",
+        "source_file": "random512-25-0.map",
+        "source_url": "https://movingai.com/benchmarks/random/index.html",
+        "source_sha256": "f69188d175cb09067ff91b9b6c06387cf5ad0f7c714b49408d027c3cd2b97e2a",
+        "license": "Open Data Commons Attribution License (ODC-By)",
+        "citation": "Sturtevant, N. (2012). Benchmarks for Grid-Based Pathfinding. Transactions on Computational Intelligence and AI in Games, 4(2), 144-148."
+      },
+      "derivation": {
+        "operation": "unaltered_original_copy",
+        "note": "Retained only for provenance/reference; excluded from active experiment selection."
+      },
+      "map_sha256": "f69188d175cb09067ff91b9b6c06387cf5ad0f7c714b49408d027c3cd2b97e2a"
+    },
+    {
+      "map_id": "archive_rooms_512",
+      "name": "rooms_reference_512.map",
+      "category": "rooms",
+      "path": "benchmarks/movingai/source_archive/rooms/32room_000.map",
+      "active": false,
+      "status": "archived_reference_only",
+      "width": 512,
+      "height": 512,
+      "connectivity_model": 4,
+      "metrics": {
+        "width": 512,
+        "height": 512,
+        "total_cells": 262144,
+        "free_cells": 240671,
+        "blocked_cells": 21473,
+        "effective_blocked_ratio": 0.081913,
+        "free_ratio": 0.918087,
+        "connected_components_4": 1,
+        "largest_component_ratio": 1.0,
+        "dead_end_ratio": 0.000112,
+        "junction_ratio": 0.994233,
+        "open_cell_ratio": 0.876848
+      },
+      "source": {
+        "dataset": "Moving AI 2D Pathfinding Benchmarks",
+        "source_file": "32room_000.map",
+        "source_url": "https://movingai.com/benchmarks/room/index.html",
+        "source_sha256": "d19428949831976ebd969e84d0d9b4c5004a5492c394936f30a7180e38d67921",
+        "license": "Open Data Commons Attribution License (ODC-By)",
+        "citation": "Sturtevant, N. (2012). Benchmarks for Grid-Based Pathfinding. Transactions on Computational Intelligence and AI in Games, 4(2), 144-148."
+      },
+      "derivation": {
+        "operation": "unaltered_original_copy",
+        "note": "Retained only for provenance/reference; excluded from active experiment selection."
+      },
+      "map_sha256": "d19428949831976ebd969e84d0d9b4c5004a5492c394936f30a7180e38d67921"
+    }
+  ],
+  "external_candidates": [
+    {
+      "name": "MovingAI DAO small maps",
+      "url": "https://movingai.com/benchmarks/dao/index.html",
+      "examples": [
+        "arena.map (49x49)",
+        "den009d.map (34x50)",
+        "den201d.map (37x37)",
+        "den202d.map (40x39)"
+      ],
+      "note": "Optional additional small-scale benchmark candidates; check their exact source semantics and connectivity before activation."
+    },
+    {
+      "name": "Grid-Based Path Planning Competition (GPPC) 2014",
+      "url": "https://benchmarks.pathfinding.ai/2d-benchmarks/grid-maps/",
+      "note": "Contains maze, random and room benchmark families; select individual maps by dimensions and topology, not the entire dataset."
+    }
+  ]
+}
