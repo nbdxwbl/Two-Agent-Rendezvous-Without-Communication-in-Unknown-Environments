@@ -21,7 +21,7 @@ from simulation.records import (
     SimulationSummary,
     StepRecord,
 )
-from simulation.rendezvous import check_rendezvous, determine_status, manhattan_distance
+from simulation.rendezvous import check_rendezvous, manhattan_distance
 from simulation.position_validator import validate_start_positions
 
 
@@ -44,8 +44,8 @@ def _algorithm_name(algorithm: Any) -> str:
     return algorithm.__class__.__name__
 
 
-def _component_size(grid_map: GridMap, start: Position) -> int:
-    """Return the true four-connected free-cell component size for simulator control."""
+def _component_cells(grid_map: GridMap, start: Position) -> set[Position]:
+    """Return one true four-connected free-cell component."""
     pending = [start]
     visited = {start}
     while pending:
@@ -54,7 +54,12 @@ def _component_size(grid_map: GridMap, start: Position) -> int:
             if neighbor not in visited:
                 visited.add(neighbor)
                 pending.append(neighbor)
-    return len(visited)
+    return visited
+
+
+def _component_size(grid_map: GridMap, start: Position) -> int:
+    """Return the true four-connected free-cell component size."""
+    return len(_component_cells(grid_map, start))
 
 
 class Simulator:
@@ -66,7 +71,7 @@ class Simulator:
     synchronous decision and execution semantics.
     """
 
-    MODEL_VERSION = "1.1"
+    MODEL_VERSION = "1.2"
 
     @staticmethod
     def _component_size(grid_map: GridMap, start: Position) -> int:
@@ -88,6 +93,8 @@ class Simulator:
         algorithm_seed: int | None = None,
         scenario_metadata: dict[str, Any] | None = None,
         recorder: Any | None = None,
+        retain_history: bool = True,
+        _validated_map_fingerprint: str | None = None,
     ) -> None:
         if isinstance(max_steps, str):
             if max_steps.strip().lower() != "2n":
@@ -127,6 +134,11 @@ class Simulator:
             source_path=grid_map.source_path,
         )
         self.grid_map.grid.setflags(write=False)
+        self.map_fingerprint = (
+            _validated_map_fingerprint
+            if _validated_map_fingerprint is not None
+            else _map_fingerprint(self.grid_map)
+        )
         self.environment = Environment(
             self.grid_map,
             map_source=map_source,
@@ -136,11 +148,16 @@ class Simulator:
         self.start_b = (int(start_b[0]), int(start_b[1]))
         self.algorithm_a = algorithm_a
         self.algorithm_b = algorithm_b
-        self.component_size_a = self._component_size(self.grid_map, self.start_a)
-        self.component_size_b = self._component_size(self.grid_map, self.start_b)
-        self.same_start_component = self.component_size_a == self.component_size_b and self.grid_map.are_connected(
-            self.start_a, self.start_b, connectivity=4
-        )
+        # One traversal determines both connectivity and component size when
+        # A and B share a component. The previous implementation traversed the
+        # same component three times during construction.
+        component_a = _component_cells(self.grid_map, self.start_a)
+        self.component_size_a = len(component_a)
+        self.same_start_component = self.start_b in component_a
+        if self.same_start_component:
+            self.component_size_b = self.component_size_a
+        else:
+            self.component_size_b = _component_size(self.grid_map, self.start_b)
         self.common_component_size = self.component_size_a if self.same_start_component else None
         self.step_limit_rule = "2n" if dynamic_step_limit else "fixed"
         if dynamic_step_limit:
@@ -154,12 +171,16 @@ class Simulator:
         self.experiment_name = experiment_name or map_id or "unnamed_experiment"
         self.scenario_metadata = dict(scenario_metadata or {})
         self.recorder = recorder
+        if not isinstance(retain_history, bool):
+            raise TypeError("retain_history must be a bool.")
+        self.retain_history = retain_history
 
         self.agent_a: Agent | None = None
         self.agent_b: Agent | None = None
         self.status = SimulationStatus.RUNNING
         self.step_count = 0
         self.step_records: list[StepRecord] = []
+        self._initial_record: StepRecord | None = None
         self.initial_distance = manhattan_distance(self.start_a, self.start_b)
         self.started_at: str | None = None
         self.finished_at: str | None = None
@@ -176,6 +197,8 @@ class Simulator:
         scenario: Any,
         algorithm_a: Any,
         algorithm_b: Any,
+        *,
+        verified_map_fingerprint: str | None = None,
         **kwargs: Any,
     ) -> "Simulator":
         """Create a simulator from a saved ExperimentScenario.
@@ -187,7 +210,12 @@ class Simulator:
             raise ValueError("Scenario dimensions do not match the supplied map.")
         if scenario.connectivity != 4:
             raise ValueError("The V1.0 rendezvous model requires four-connected scenarios.")
-        if scenario.map_fingerprint != _map_fingerprint(grid_map):
+        current_fingerprint = (
+            verified_map_fingerprint
+            if verified_map_fingerprint is not None
+            else _map_fingerprint(grid_map)
+        )
+        if scenario.map_fingerprint != current_fingerprint:
             raise ValueError("Scenario map fingerprint does not match the supplied map.")
 
         return cls(
@@ -200,6 +228,7 @@ class Simulator:
             map_id=scenario.map_id,
             scenario_id=scenario.scenario_id,
             scenario_metadata=scenario.to_dict(),
+            _validated_map_fingerprint=current_fingerprint,
             **kwargs,
         )
 
@@ -234,7 +263,7 @@ class Simulator:
             "experiment_name": self.experiment_name,
             "map_source": self.environment.map_source,
             "map_id": self.environment.map_id,
-            "map_fingerprint": _map_fingerprint(self.grid_map),
+            "map_fingerprint": self.map_fingerprint,
             "map_width": self.grid_map.width,
             "map_height": self.grid_map.height,
             "map_free_cells": self.grid_map.free_cell_count,
@@ -290,14 +319,15 @@ class Simulator:
     def initialize(self) -> StepRecord:
         """Initialize private memories and create the step-zero record."""
         if self._initialized:
-            return self.step_records[0]
+            assert self._initial_record is not None
+            return self._initial_record
 
         self._start_monotonic = time.perf_counter()
         self.started_at = _utc_now()
         self._reset_algorithms()
 
-        self.agent_a = Agent("A", self.start_a)
-        self.agent_b = Agent("B", self.start_b)
+        self.agent_a = Agent("A", self.start_a, retain_history=self.retain_history)
+        self.agent_b = Agent("B", self.start_b, retain_history=self.retain_history)
 
         observation_a = self.environment.observe(
             self.agent_a.position, observer_id="A", step=0
@@ -308,13 +338,17 @@ class Simulator:
         self.agent_a.update_observation(observation_a)
         self.agent_b.update_observation(observation_b)
 
-        self.status = determine_status(
-            self.environment,
-            self.agent_a.position,
-            self.agent_b.position,
-            steps=0,
-            max_steps=self.max_steps,
+        initial_rendezvous = check_rendezvous(
+            self.agent_a.position, self.agent_b.position
         )
+        if initial_rendezvous is not None:
+            self.status = initial_rendezvous
+        elif not self.same_start_component:
+            self.status = SimulationStatus.UNREACHABLE
+        elif self.max_steps <= 0:
+            self.status = SimulationStatus.TIMEOUT
+        else:
+            self.status = SimulationStatus.RUNNING
 
         if self.recorder is not None:
             self.recorder.start(self.grid_map, self._run_metadata())
@@ -337,7 +371,9 @@ class Simulator:
             status=self.status,
             event=self._status_event(self.status, initial=True),
         )
-        self.step_records.append(initial_record)
+        self._initial_record = initial_record
+        if self.retain_history:
+            self.step_records.append(initial_record)
         if self.recorder is not None:
             self.recorder.record_step(initial_record)
 
@@ -451,7 +487,8 @@ class Simulator:
             status=self.status,
             event=event,
         )
-        self.step_records.append(record)
+        if self.retain_history:
+            self.step_records.append(record)
         if self.recorder is not None:
             self.recorder.record_step(record)
 
@@ -465,8 +502,9 @@ class Simulator:
         The callback receives (simulator, step_record), including step zero.
         Use initialize() and step() directly for manual single-step debugging.
         """
+        was_initialized = self._initialized
         initial_record = self.initialize()
-        if on_step is not None and len(self.step_records) == 1:
+        if on_step is not None and not was_initialized:
             on_step(self, initial_record)
 
         while not self.status.is_terminal:
@@ -479,7 +517,11 @@ class Simulator:
         return self._summary
 
     def iter_history(self):
-        """Iterate over immutable records for history replay."""
+        """Iterate retained records; use the recorder's JSONL when not retained."""
+        if not self.retain_history:
+            raise RuntimeError(
+                "In-memory history retention is disabled. Read steps.jsonl from the recorder output."
+            )
         return iter(tuple(self.step_records))
 
     def summary(self) -> SimulationSummary:

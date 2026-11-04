@@ -16,6 +16,9 @@ SCENARIO_DIRECTORY = PROJECT_ROOT / "configs" / "scenarios"
 MAP_SOURCE_FILTER = "movingai"
 MAP_ID_FILTER = "maze512-1-6"
 
+# Set True only after manually moving/deleting scenario files.
+REFRESH_INDEX = False
+
 # Optional filters.
 CONNECTIVITY_FILTER = 4
 REQUIRE_DISTINCT_FILTER = True
@@ -31,8 +34,9 @@ START_SEED_RANGE_FILTER = None
 def main() -> None:
     manager = ScenarioManager(SCENARIO_DIRECTORY)
 
-    # Rebuild indexes so files copied/deleted outside the manager are reflected.
-    manager.rebuild_index()
+    # Normal searches use the cached index. Refresh only after manual file edits.
+    if REFRESH_INDEX:
+        manager.rebuild_index()
 
     records = manager.find_scenario_records(
         map_source=MAP_SOURCE_FILTER,

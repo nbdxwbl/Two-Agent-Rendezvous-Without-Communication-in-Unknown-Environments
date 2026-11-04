@@ -5,12 +5,13 @@ from __future__ import annotations
 from collections import deque
 
 from maps.base_map import Position
-from simulation.records import Action, AgentObservation, CellState, CellState
+from simulation.records import Action, AgentObservation, CellState
 from algorithms.base_algorithm import BaseAlgorithm
 from algorithms.directional_search import (
     action_between,
     known_free_neighbors,
-    known_map_shortest_path,
+    known_map_distance_field,
+    next_step_from_distance_field,
     normalize_heading,
     local_frontier_candidates,
     wall_contact_decision,
@@ -57,6 +58,9 @@ class BreadthFirstExplorationPolicy(BaseAlgorithm):
         self._complete = False
         self._wall_contacted = False
         self._approach_seen: set[Position] = set()
+        self._distance_cache_target: Position | None = None
+        self._distance_cache_version = -1
+        self._distance_cache: dict[Position, int] | None = None
 
     @property
     def wall_contacted(self) -> bool:
@@ -85,12 +89,17 @@ class BreadthFirstExplorationPolicy(BaseAlgorithm):
                 else "right_forward_left_back"
             ),
             "frontier_rule": "enqueue_known_free_undiscovered_neighbors",
-            "physical_navigation": "known_map_bfs_shortest_path_replanned_each_step",
+            "physical_navigation": "known_map_reverse_bfs_distance_field_cached_until_new_knowledge",
             "initial_motion": "straight_until_front_wall_or_known_loop",
             "wall_following": "left_hand" if self.handedness == "left" else "right_hand",
             "wall_contacted": self._wall_contacted,
             "information_scope": "private_known_map_only",
         }
+
+    def _clear_distance_cache(self) -> None:
+        self._distance_cache_target = None
+        self._distance_cache_version = -1
+        self._distance_cache = None
 
     def _initialize(self, start: Position) -> None:
         if not self._queue:
@@ -132,7 +141,7 @@ class BreadthFirstExplorationPolicy(BaseAlgorithm):
         if not self._wall_contacted:
             dx, dy = ACTION_DELTAS[self._heading]
             forward_target = (current[0] + dx, current[1] + dy)
-            forward_state = observation.known_map.get(forward_target)
+            forward_state = observation.known_state(forward_target)
             contacted, alignment_action = wall_contact_decision(
                 observation, self._heading, self.handedness
             )
@@ -145,6 +154,7 @@ class BreadthFirstExplorationPolicy(BaseAlgorithm):
                 if forward_target not in self._expanded:
                     self._queue.appendleft(forward_target)
                 self._approach_seen.add(forward_target)
+                self._clear_distance_cache()
                 return self._heading
             if contacted:
                 self._wall_contacted = True
@@ -159,6 +169,7 @@ class BreadthFirstExplorationPolicy(BaseAlgorithm):
                     if alignment_target not in self._expanded:
                         self._queue.appendleft(alignment_target)
                         self._heading = alignment_action
+                        self._clear_distance_cache()
                         return alignment_action
 
         # A queued node is expanded only when the physical agent reaches it.
@@ -166,23 +177,46 @@ class BreadthFirstExplorationPolicy(BaseAlgorithm):
             target = self._queue[0]
             if target == current:
                 self._queue.popleft()
+                self._clear_distance_cache()
                 if current not in self._expanded:
                     self._expand(observation, current)
                 continue
 
-            path = known_map_shortest_path(
-                observation, current, target, self._heading, self.handedness
+            # Reuse a reverse-BFS distance field while the private map and
+            # queue target remain unchanged. Each successful move then needs
+            # only four constant-time neighbor checks instead of a new search.
+            if (
+                self._distance_cache is None
+                or self._distance_cache_target != target
+                or self._distance_cache_version != observation.known_map_version
+                or current not in self._distance_cache
+            ):
+                self._distance_cache = known_map_distance_field(
+                    observation, current, target
+                )
+                self._distance_cache_target = target
+                self._distance_cache_version = observation.known_map_version
+
+            if self._distance_cache is None:
+                # Defensive recovery for inconsistent or externally altered
+                # observations. Normally a queued target remains reachable.
+                self._queue.popleft()
+                self._clear_distance_cache()
+                continue
+
+            next_step = next_step_from_distance_field(
+                observation,
+                current,
+                target,
+                self._heading,
+                self.handedness,
+                self._distance_cache,
             )
-            if path is None:
-                # Defensive recovery for inconsistent/externally altered
-                # observations. Under a static map and valid memory this
-                # should not occur because each queued node was observed free.
+            if next_step is None:
                 self._queue.popleft()
+                self._clear_distance_cache()
                 continue
-            if len(path) < 2:
-                self._queue.popleft()
-                continue
-            action = action_between(path[0], path[1])
+            action, _ = next_step
             self._heading = action
             return action
 

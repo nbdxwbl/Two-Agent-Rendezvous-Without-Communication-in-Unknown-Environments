@@ -371,6 +371,7 @@ class ScenarioManager:
         agent_a_start: Sequence[int] | None = None,
         agent_b_start: Sequence[int] | None = None,
         notes: str = "",
+        map_fingerprint: str | None = None,
     ) -> ExperimentScenario:
         """Create a scenario from random or manually specified initial positions."""
         if (agent_a_start is None) != (agent_b_start is None):
@@ -380,7 +381,8 @@ class ScenarioManager:
         if connectivity not in (4, 8):
             raise ValueError("connectivity must be 4 or 8.")
 
-        if agent_a_start is None:
+        sampled_starts = agent_a_start is None
+        if sampled_starts:
             starts = sample_start_positions(
                 grid_map,
                 count=2,
@@ -400,15 +402,14 @@ class ScenarioManager:
             start_a = _normalize_position(agent_a_start, "agent_a_start")
             start_b = _normalize_position(agent_b_start, "agent_b_start")
             sampling_policy = "manual_positions"
-
-        validate_start_positions(
-            grid_map,
-            start_a,
-            start_b,
-            require_distinct=require_distinct_starts,
-            require_same_component=require_same_component,
-            connectivity=connectivity,
-        )
+            validate_start_positions(
+                grid_map,
+                start_a,
+                start_b,
+                require_distinct=require_distinct_starts,
+                require_same_component=require_same_component,
+                connectivity=connectivity,
+            )
 
         normalized_map_path: str | None = None
         if map_path is not None:
@@ -425,7 +426,7 @@ class ScenarioManager:
             map_id=map_id,
             map_source=map_source,
             map_path=normalized_map_path,
-            map_fingerprint=calculate_map_fingerprint(grid_map),
+            map_fingerprint=map_fingerprint or calculate_map_fingerprint(grid_map),
             map_width=grid_map.width,
             map_height=grid_map.height,
             free_cell_count=grid_map.free_cell_count,

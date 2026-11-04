@@ -1,6 +1,6 @@
 {
   "index_schema_version": 1,
-  "scenario_count": 5,
+  "scenario_count": 8,
   "scenarios": [
     {
       "scenario_id": "S_328a84dd16f7",
@@ -72,6 +72,29 @@
       "relative_path": "movingai/maze512-1-0/movingai_maze512-1-0_4conn_distinct_samecomp_seed2026_S_6e71c3d4ad84.json"
     },
     {
+      "scenario_id": "S_c255eadd1d77",
+      "map_source": "movingai",
+      "map_id": "maze512-1-0",
+      "map_width": 512,
+      "map_height": 512,
+      "agent_a_start": [
+        93,
+        25
+      ],
+      "agent_b_start": [
+        404,
+        113
+      ],
+      "start_seed": 2026,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "db625131d371b95561bb6df00e155a553721a1d1128f577f38bff9d13e2894d1",
+      "relative_path": "movingai/maze512-1-0/movingai_maze512-1-0_4conn_distinct_samecomp_seed2026_S_c255eadd1d77.json"
+    },
+    {
       "scenario_id": "SCN_001",
       "map_source": "movingai",
       "map_id": "maze512-1-6",
@@ -93,6 +116,52 @@
       "sampling_policy": "uniform_component_then_uniform_cells",
       "map_fingerprint": "b6974faa5e373fc7beb3422bd2cb37ca35eac448262932e5004bf4f26378dd77",
       "relative_path": "movingai/maze512-1-6/movingai_maze512-1-6_4conn_distinct_samecomp_seed2026_SCN_001.json"
+    },
+    {
+      "scenario_id": "S_10ee74e8f9c0",
+      "map_source": "movingai",
+      "map_id": "maze512-32-0",
+      "map_width": 512,
+      "map_height": 512,
+      "agent_a_start": [
+        179,
+        124
+      ],
+      "agent_b_start": [
+        102,
+        426
+      ],
+      "start_seed": 2026,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "bcb6094b1aaabe420097a2a689ddffc51aa31ee714d2e5fca536582d426885a5",
+      "relative_path": "movingai/maze512-32-0/movingai_maze512-32-0_4conn_distinct_samecomp_seed2026_S_10ee74e8f9c0.json"
+    },
+    {
+      "scenario_id": "S_4da0f984510a",
+      "map_source": "movingai",
+      "map_id": "maze512-32-0",
+      "map_width": 512,
+      "map_height": 512,
+      "agent_a_start": [
+        179,
+        124
+      ],
+      "agent_b_start": [
+        102,
+        426
+      ],
+      "start_seed": 2026,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "bcb6094b1aaabe420097a2a689ddffc51aa31ee714d2e5fca536582d426885a5",
+      "relative_path": "movingai/maze512-32-0/movingai_maze512-32-0_4conn_distinct_samecomp_seed2026_S_4da0f984510a.json"
     },
     {
       "scenario_id": "S_98686f47eee1",

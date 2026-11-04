@@ -17,7 +17,7 @@ This document records the confirmed simulation rules. The simulator is the autho
 - There are two agents, A and B.
 - Each agent maintains its own current position, known-cell map, visited-cell set, visit counts, trajectory, action history, and observation history.
 - The two private memories are separate objects and are never merged.
-- A strategy receives only an immutable `AgentObservation` for its own agent. A and B must be supplied as separate strategy instances so policy-local state cannot be shared. It contains that agent's position, known cells, visited cells, visit counts, own trajectory, and latest local observation.
+- A strategy receives only an immutable, step-bounded `AgentObservation` for its own agent. Its collection fields are read-only views over append-only private histories; old views do not expose cells or visits learned later. A and B must be supplied as separate strategy instances so policy-local state cannot be shared. The observation contains that agent's position, known cells, visited cells, visit counts, own trajectory, and latest local observation.
 - No opponent position, opponent memory, message channel, or full-map object is included in the strategy input.
 - The simulator may inspect both positions for global rendezvous evaluation. This evaluation is not exposed to either strategy.
 
@@ -68,16 +68,16 @@ Manhattan distance is used:
 ## 6. Run records and reproducibility
 
 - A scenario stores reusable initial conditions; a run stores one actual execution of a scenario/policy pair.
-- New experiment results are identified by a human-readable `experiment_name` and a deterministic `condition_fingerprint`; no sequential `RUN_######` identifier is assigned.
-- The result folder contains experiment metadata, a normalized map snapshot, step-by-step JSONL records, a trajectory CSV, and a final summary.
-- Re-running the same experiment name with exactly the same scientific conditions replaces the previous result folder. Different conditions under the same name are retained in separate fingerprint folders.
+- New experiment results are stored under algorithm pair, map ID, experiment name, and a unique timestamp-based run ID. A deterministic `condition_fingerprint` identifies scientific conditions; repeated executions are retained as separate runs and never overwrite prior results.
+- The result folder contains experiment metadata, the exact configuration snapshot, a normalized map snapshot, step-by-step JSONL records, a trajectory CSV, and a final summary.
+- `experiment_index.csv` and `experiment_index.json` are incrementally updated for retrieval and comparison.
 - Step 0 is recorded so that initial observation and initial terminal states can be replayed.
-- GIF export and history replay read saved records; they do not rerun strategies.
-- Visualization may display the ground-truth map for the researcher. This visualization is not connected to strategy inputs.
+- Completed-run playback is provided by the independent DualAgentViewer application, which reads the saved JSONL and map snapshot. It does not rerun strategies or modify results.
+- Optional live debugging visualization may display the ground-truth map for the researcher. This visualization is not connected to strategy inputs.
 
 ## 7. Explicit implementation boundaries
 
-- The simulation core exposes a common strategy interface. Random Walk is implemented as the first baseline; BFS, DFS, and Frontier Exploration remain future work.
+- The simulation core exposes a common strategy interface. Random Walk, BFS, and DFS are implemented. Frontier Exploration remains unimplemented and is not represented by a placeholder module.
 - The current simulator uses endpoint-based discrete rendezvous checks after each joint time step; it does not model continuous motion between cells.
 - The current environment is static; moving obstacles and dynamic terrain are outside Version 1.0.
 

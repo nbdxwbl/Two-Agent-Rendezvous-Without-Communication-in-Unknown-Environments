@@ -1,7 +1,6 @@
 from maps.map_generator import generate_empty_map
 from simulation.records import Action
 from simulation.simulator import Simulator
-from visualization.trajectory_visualizer import save_simulation_gif
 
 
 class FixedPolicy:
@@ -13,26 +12,6 @@ class FixedPolicy:
 
     def select_action(self, observation):
         return self.action
-
-
-def test_saved_history_can_be_exported_to_gif(tmp_path):
-    grid_map = generate_empty_map(5, 3)
-    simulator = Simulator(
-        grid_map,
-        (1, 1),
-        (3, 1),
-        FixedPolicy(Action.RIGHT),
-        FixedPolicy(Action.LEFT),
-        max_steps=5,
-    )
-    simulator.run()
-
-    output = save_simulation_gif(
-        grid_map, simulator.step_records, tmp_path / "history.gif", fps=2
-    )
-
-    assert output.is_file()
-    assert output.stat().st_size > 0
 
 
 def test_exploration_regions_use_distinct_tints_and_routes_have_outlines():
@@ -75,25 +54,3 @@ def test_exploration_regions_use_distinct_tints_and_routes_have_outlines():
     assert "#1677C8" in line_colors
 
 
-def test_gif_export_uses_agg_without_pyplot_window(tmp_path, monkeypatch):
-    import matplotlib.pyplot as plt
-
-    def fail_if_gui_figure_is_created(*args, **kwargs):
-        raise AssertionError("GIF export must not create a pyplot/Tk window")
-
-    monkeypatch.setattr(plt, "subplots", fail_if_gui_figure_is_created)
-    grid_map = generate_empty_map(5, 3)
-    simulator = Simulator(
-        grid_map,
-        (1, 1),
-        (3, 1),
-        FixedPolicy(Action.RIGHT),
-        FixedPolicy(Action.LEFT),
-        max_steps="2n",
-    )
-    simulator.run()
-    output = save_simulation_gif(
-        grid_map, simulator.step_records, tmp_path / "agg_history.gif", fps=2
-    )
-    assert output.is_file()
-    assert output.stat().st_size > 0

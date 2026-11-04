@@ -38,8 +38,12 @@
   },
   "visualization": {
     "mode": "headless",
-    "interval_ms": 200,
-    "save_gif": false,
-    "gif_fps": 5
+    "interval_ms": 180
+  },
+  "recording": {
+    "flush_every_steps": 256
+  },
+  "output": {
+    "root_dir": "results/experiments"
   }
 }

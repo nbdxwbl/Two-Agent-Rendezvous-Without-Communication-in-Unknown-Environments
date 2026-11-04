@@ -11,17 +11,36 @@ from simulation.records import (
     AgentObservation,
     CellState,
     LocalObservation,
-    ObservationCell,
+)
+from simulation.snapshots import (
+    KnownCellsSnapshot,
+    KnownMapSnapshot,
+    TrajectorySnapshot,
+    VisitedCellsSnapshot,
+    VisitCountsSnapshot,
 )
 
 
 class Agent:
-    """One agent with an independent map, visit history, and trajectory."""
+    """One agent with an independent map, visit history, and trajectory.
 
-    def __init__(self, agent_id: str, start_position: Position) -> None:
+    Internal histories are append-only. Decision views use step-bounded lazy
+    snapshots so policy calls do not sort/copy the entire history every round.
+    """
+
+    def __init__(
+        self,
+        agent_id: str,
+        start_position: Position,
+        *,
+        retain_history: bool = True,
+    ) -> None:
         if agent_id not in {"A", "B"}:
             raise ValueError("agent_id must be 'A' or 'B'.")
+        if not isinstance(retain_history, bool):
+            raise TypeError("retain_history must be a bool.")
         self.agent_id = agent_id
+        self.retain_history = retain_history
         self.position = tuple(start_position)
         self.known_map: dict[Position, CellState] = {}
         self.visited_cells: set[Position] = {self.position}
@@ -36,15 +55,36 @@ class Agent:
         self.blocked_boundary_count = 0
         self.latest_observation: LocalObservation | None = None
 
+        # First-observed / first-visited step indexes make old decision views
+        # stable even though the current agent state continues to grow.
+        self._known_at: dict[Position, int] = {}
+        self._visited_at: dict[Position, int] = {self.position: 0}
+        self._visit_count_events: dict[Position, list[tuple[int, int]]] = {
+            self.position: [(0, 1)]
+        }
+        self._known_count_by_step: dict[int, int] = {}
+        self._known_version = 0
+        self._visited_count_by_step: dict[int, int] = {0: 1}
+
     def update_observation(self, observation: LocalObservation) -> None:
         if observation.observer_id != self.agent_id:
             raise ValueError("An observation can only update its owning agent.")
         if observation.center != self.position:
             raise ValueError("Observation center must match the agent's current position.")
+
+        step = int(observation.step)
         for cell in observation.cells:
+            if cell.position not in self.known_map:
+                self._known_version += 1
+                self._known_at[cell.position] = step
             self.known_map[cell.position] = cell.state
+
+        self._visited_at.setdefault(self.position, step)
         self.latest_observation = observation
-        self.observation_history.append(observation)
+        if self.retain_history:
+            self.observation_history.append(observation)
+        self._known_count_by_step[step] = len(self.known_map)
+        self._visited_count_by_step[step] = len(self.visited_cells)
 
     def apply_action_result(self, result: ActionResult) -> None:
         if result.agent_id != self.agent_id:
@@ -52,51 +92,57 @@ class Agent:
         if result.origin != self.position:
             raise ValueError("Action result origin does not match current position.")
 
-        self.action_history.append(result)
+        if self.retain_history:
+            self.action_history.append(result)
         self.position = result.final_position
 
         if result.outcome is ActionOutcome.MOVED:
             self.move_count += 1
             self.visited_cells.add(self.position)
             self.visit_counts[self.position] += 1
+            next_step = (self.latest_observation.step + 1) if self.latest_observation else len(self.trajectory)
+            self._visit_count_events.setdefault(self.position, []).append(
+                (next_step, self.visit_counts[self.position])
+            )
         elif result.outcome is ActionOutcome.WAITED:
             self.wait_count += 1
         elif result.outcome is ActionOutcome.BLOCKED_OBSTACLE:
             self.blocked_obstacle_count += 1
-            self.blocked_actions.append(result)
+            if self.retain_history:
+                self.blocked_actions.append(result)
         elif result.outcome is ActionOutcome.BLOCKED_BOUNDARY:
             self.blocked_boundary_count += 1
-            self.blocked_actions.append(result)
+            if self.retain_history:
+                self.blocked_actions.append(result)
 
         self.trajectory.append(self.position)
 
     def decision_view(self, step: int) -> AgentObservation:
-        """Build an immutable snapshot for the strategy; no simulator or peer reference."""
+        """Return a read-only, time-consistent view of this agent's own state."""
         if self.latest_observation is None:
             raise RuntimeError("The agent must receive an initial observation first.")
 
-        known_cells = tuple(
-            ObservationCell(position, state)
-            for position, state in sorted(
-                self.known_map.items(), key=lambda item: (item[0][1], item[0][0])
-            )
+        snapshot_step = int(step)
+        known_map_view = KnownMapSnapshot(
+            self.known_map, self._known_at, snapshot_step, self._known_count_by_step
         )
-        visited = tuple(sorted(self.visited_cells, key=lambda p: (p[1], p[0])))
-        counts = tuple(
-            (position, count)
-            for position, count in sorted(
-                self.visit_counts.items(), key=lambda item: (item[0][1], item[0][0])
-            )
+        visited_view = VisitedCellsSnapshot(
+            self._visited_at, snapshot_step, self._visited_count_by_step
         )
         return AgentObservation(
             agent_id=self.agent_id,
-            step=step,
+            step=snapshot_step,
             position=self.position,
-            known_cells=known_cells,
-            visited_cells=visited,
-            visit_counts=counts,
-            trajectory=tuple(self.trajectory),
+            known_cells=KnownCellsSnapshot(known_map_view),
+            visited_cells=visited_view,
+            visit_counts=VisitCountsSnapshot(
+                self._visit_count_events, snapshot_step, self._visited_count_by_step
+            ),
+            trajectory=TrajectorySnapshot(self.trajectory, snapshot_step),
             latest_observation=self.latest_observation,
+            _known_map_snapshot=known_map_view,
+            _visited_snapshot=visited_view,
+            known_map_version=self._known_version,
         )
 
     @property
@@ -115,7 +161,7 @@ class Agent:
             "wait_count": self.wait_count,
             "blocked_obstacle_count": self.blocked_obstacle_count,
             "blocked_boundary_count": self.blocked_boundary_count,
-            "blocked_action_count": len(self.blocked_actions),
+            "blocked_action_count": self.blocked_obstacle_count + self.blocked_boundary_count,
             "unique_visited_cells": unique_visited,
             "visited_cell_ratio": unique_visited / total_free_cells if total_free_cells else 0.0,
             "known_free_cells": known_free,

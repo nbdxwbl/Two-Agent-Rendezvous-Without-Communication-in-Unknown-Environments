@@ -1,93 +1,103 @@
-# Simulation Architecture — Version 1.1
+# Simulation Architecture — Optimized Core
 
-## 1. Main component responsibilities
+## 1. Module responsibilities
 
-| Component | Responsibility | Must not do |
+| Module | Responsibility | Must not do |
 |---|---|---|
 | `maps/` | Load, generate, validate, and represent the ground-truth grid | Decide agent actions |
-| `maps/generated_map_manager.py` | Store generated maps by generation-condition fingerprint | Use sequential map numbers |
-| `simulation/agent.py` | Store one agent's position and private memory | Read the peer's state |
-| `simulation/environment.py` | Own the real map and produce controlled five-cell observations | Pass the full map to strategies |
-| `simulation/movement.py` | Resolve actions against static obstacles and boundaries | Choose strategy actions |
-| `simulation/rendezvous.py` | Evaluate rendezvous, reachability, and terminal status | Change agent positions |
-| `simulation/simulator.py` | Collect joint decisions, execute transitions, update observations, and control termination | Put strategy-specific search logic in the engine |
-| `simulation/recorder.py` | Persist step records, trajectory, summary, and map snapshot | Re-run strategies during replay |
-| `experiments/experiment_config.py` | Load and validate the unified JSON configuration | Execute the simulation |
-| `experiments/run_manager.py` | Store results by experiment name and condition fingerprint; index, search, and load | Assign sequential RUN IDs |
-| `visualization/trajectory_visualizer.py` | Live display, history replay, and GIF export | Feed ground-truth data into strategies |
-| `algorithms/base_algorithm.py` | Define the shared `select_action(observation)` contract | Expose environment or opponent state |
+| `simulation/agent.py` | Store one agent's position and private memory | Read peer state |
+| `simulation/snapshots.py` | Provide immutable step-bounded views over append-only private memory | Expose future observations |
+| `simulation/environment.py` | Produce the five-cell local observation | Pass the full map to policies |
+| `simulation/movement.py` | Resolve actions against static obstacles and boundaries | Choose policy actions |
+| `simulation/rendezvous.py` | Evaluate rendezvous and terminal status | Move agents |
+| `simulation/simulator.py` | Collect joint actions, execute transitions, update observations, and terminate | Contain strategy-specific search logic |
+| `simulation/recorder.py` | Stream JSONL/CSV and write summary/map/config snapshots | Build animation frames |
+| `experiments/experiment_config.py` | Load and validate experiment JSON | Execute the simulation |
+| `experiments/scenario_manager.py` | Store reusable map/start conditions | Store individual run histories |
+| `experiments/run_manager.py` | Store unique run folders and maintain the experiment index | Overwrite an earlier run |
+| `visualization/trajectory_visualizer.py` | Optional live debugging view only | Export GIF or load completed histories |
+| `algorithms/` | Implement policies using only `AgentObservation` | Access environment or peer state |
 
 ## 2. Runtime data flow
 
 ```text
-Experiment JSON configuration
-        |
-        v
-Map loader/generator + fixed Scenario
-        |
-        v
-Ground-truth GridMap -> Environment.observe(position)
-        |                                  |
-        v                                  v
-Agent A private memory              Agent B private memory
-        |                                  |
-        v                                  v
-AgentObservation A                   AgentObservation B
-        |                                  |
-        v                                  v
-Strategy A selects action             Strategy B selects action
-        \                                  /
-         \                                /
-          v                              v
-             Simulator collects both actions
-                          |
-                          v
-              Movement resolves joint action
-                          |
-                          v
-              Both agents update their state
-                          |
-                          v
-              Environment returns new local views
-                          |
-                          v
-              Rendezvous / termination evaluation
-                          |
-             +------------+-------------+
-             |                          |
-             v                          v
-       StepRecord                 Visualization callback
-             |
-             v
-       SimulationRecorder
-             |
-             v
-  <experiment_name>/<condition_fingerprint>/
+Experiment JSON
+      |
+      v
+Map loader/generator + reusable Scenario
+      |
+      v
+Simulator (private ground-truth map copy)
+      |
+      +---------------------------+
+      |                           |
+      v                           v
+Agent A private memory       Agent B private memory
+      |                           |
+      v                           v
+Step-bounded snapshot        Step-bounded snapshot
+      |                           |
+      v                           v
+Policy A selects action      Policy B selects action
+      +-------------+-------------+
+                    |
+                    v
+          Joint synchronous transition
+                    |
+                    v
+         New private observations
+                    |
+                    v
+         Rendezvous/termination check
+                    |
+                    v
+          StepRecord (one step)
+                    |
+                    v
+       SimulationRecorder (streaming)
+                    |
+                    v
+     Unique result folder + index update
 ```
 
-## 3. Strategy isolation boundary
+## 3. Observation isolation and snapshot performance
 
-The simulator calls `select_action(AgentObservation)` for each policy. `AgentObservation` is a frozen data class made from tuples and immutable observation records. Its `known_map` property returns a defensive dictionary copy. The strategy receives no `Environment`, `GridMap`, peer `Agent`, or peer observation reference. The simulator also requires separate strategy instances for A and B, preventing accidental sharing of policy-local memory.
+`AgentObservation` is a frozen public record. Its collection fields are read-only sequence/set views bounded by the observation step. The views reference append-only internal histories and filter by first-observed/first-visited step, so a policy retaining an older observation cannot see future cells or visits.
 
-This is an architectural information boundary for project strategies, not a security sandbox against deliberately malicious Python code or arbitrary imports.
+Built-in policies use:
+
+- `known_state(position)` for O(1) known-cell lookup;
+- `has_visited(position)` for O(1) historical-visit lookup;
+- `known_map` only when a defensive full dictionary copy is explicitly required.
+
+Iterating the complete `known_cells`, `visited_cells`, `visit_counts`, or `trajectory` view materializes/sorts data lazily. The simulator does not do this on every step.
+
+This is a programming-level information boundary for project policies, not a security sandbox against arbitrary Python code.
 
 ## 4. Synchronous step contract
 
-`Simulator.step()` performs one complete joint time step. Both decision views are created before either policy is called. Both actions are collected before movement resolution. The movement engine calculates both outcomes from the same pre-step positions; the simulator then applies both outcomes and evaluates the resulting joint state.
+`Simulator.step()` performs one complete joint round:
 
-`initialize()` creates step 0 and the initial observations. Calling `step()` manually supports single-step debugging. `run(on_step=callback)` executes until terminal status and invokes the callback with `(simulator, step_record)` for live visualization.
+1. Create both decision views from the same pre-step state.
+2. Collect both actions before moving either agent.
+3. Resolve both actions against the static map.
+4. Apply both outcomes.
+5. Update each agent's private observation and memory.
+6. Evaluate rendezvous and termination.
+7. Stream the resulting `StepRecord` to the recorder.
 
-## 5. Experiment identity and persistence
+No policy receives the peer's position, peer memory, or the ground-truth map.
 
-An experiment result is identified by:
+## 5. BFS navigation cache
 
-1. a human-readable `experiment_name`; and
-2. a SHA-256 `condition_fingerprint` computed from scientific conditions.
+BFS uses a reverse-BFS distance field from the current queue target. The field is cached while the target and private-map version remain unchanged. Each next movement chooses the first direction-priority neighbor whose distance decreases by one. When new cells are observed, the private-map version changes and the cache is discarded. This preserves shortest-path navigation and the configured direction-priority tie rule while avoiding repeated full path searches on an unchanged known map.
 
-The fingerprint includes model version and assumptions, map source/ID/content fingerprint, scenario and initial positions, both algorithm names/configurations, algorithm seeds, and maximum steps. Visualization speed and window mode are presentation settings and do not change scientific identity.
+## 6. Result persistence
 
-Same name + same fingerprint replaces the previous result directory. Same name + different fingerprint is retained as another result variant. No sequential `RUN_######` number is created.
+Each execution receives a unique run ID and is stored as:
 
-Each result directory contains `experiment_metadata.json`, `map_snapshot.map`, `steps.jsonl`, `trajectory.csv`, `summary.json`, and optional `animation.gif`. The root maintains `experiment_index.json` and `experiment_index.csv`.
+`<root>/<algorithm-pair>/<map-id>/<experiment-name>/<run-id>/`
 
-Legacy `run_metadata.json` folders remain discoverable and are not deleted automatically.
+A repeated run with identical scientific conditions is retained as another run, not overwritten. The JSON/CSV index is incrementally updated at run creation and completion. `rebuild_index()` is reserved for manual moves/deletions or recovery after index damage.
+
+The run folder contains `experiment_metadata.json`, `config_snapshot.json`, `map_snapshot.map`, `steps.jsonl`, `trajectory.csv`, and `summary.json`. The step JSONL schema remains compatible with DualAgentViewer.

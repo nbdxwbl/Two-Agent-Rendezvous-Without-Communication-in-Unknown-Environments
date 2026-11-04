@@ -6,7 +6,6 @@ from simulation.records import Action, SimulationStatus
 from simulation.recorder import SimulationRecorder
 from simulation.simulator import Simulator
 from experiments.run_manager import SimulationRunManager
-from visualization.trajectory_visualizer import export_saved_experiment_gif
 
 
 class FixedPolicy:
@@ -24,7 +23,7 @@ class FixedPolicy:
         return self.action
 
 
-def test_named_experiment_save_search_and_replay(tmp_path):
+def test_named_experiment_save_search_and_stream_records(tmp_path):
     manager = SimulationRunManager(tmp_path / "simulations")
     recorder = SimulationRecorder(manager)
     simulator = Simulator(
@@ -55,14 +54,15 @@ def test_named_experiment_save_search_and_replay(tmp_path):
 
     metadata = json.loads((result_directory / "experiment_metadata.json").read_text(encoding="utf-8"))
     assert metadata["experiment_name"] == "crossing-smoke-test"
-    assert "run_id" not in metadata
+    assert metadata["run_id"]
     assert metadata["status"] == "success_same_cell"
     assert metadata["scenario_id"] == "scenario-test-key"
 
-    loaded = manager.load_experiment("crossing-smoke-test")
+    loaded = manager.load_experiment("crossing-smoke-test", load_steps=True)
     assert len(loaded["steps"]) == 2
     assert loaded["steps"][-1].status is SimulationStatus.SUCCESS_SAME_CELL
     assert loaded["summary"]["success"] is True
+    assert loaded["metadata"]["run_id"]
 
     matches = manager.find_experiments(
         "crossing-smoke-test", map_id="open_5x3", status="success_same_cell",
@@ -72,12 +72,13 @@ def test_named_experiment_save_search_and_replay(tmp_path):
     assert manager.index_csv_path.is_file()
     assert manager.index_json_path.is_file()
 
-    gif_path = export_saved_experiment_gif(manager, "crossing-smoke-test", fps=2)
-    assert gif_path.is_file()
-    assert gif_path.stat().st_size > 0
+    assert result_directory.parent.name == "crossing-smoke-test"
+    assert result_directory.parent.parent.name == "open_5x3"
+    assert result_directory.parent.parent.parent.name == "test_right__test_left"
+    assert (result_directory / "steps.jsonl").read_text(encoding="utf-8").count("\n") == 2
 
 
-def test_identical_experiment_conditions_replace_previous_result(tmp_path):
+def test_identical_experiment_conditions_create_separate_runs(tmp_path):
     manager = SimulationRunManager(tmp_path / "simulations")
     metadata = {
         "experiment_name": "same-condition",
@@ -91,11 +92,11 @@ def test_identical_experiment_conditions_replace_previous_result(tmp_path):
     (first / "old_result_marker.txt").write_text("remove me", encoding="utf-8")
     second = manager.create_run(metadata)
 
-    assert first == second
-    assert not (second / "old_result_marker.txt").exists()
+    assert first != second
+    assert (first / "old_result_marker.txt").is_file()
     saved = json.loads((second / "experiment_metadata.json").read_text(encoding="utf-8"))
-    assert "run_id" not in saved
-    assert len(manager.find_experiments("same-condition")) == 1
+    assert saved["run_id"]
+    assert len(manager.find_experiments("same-condition")) == 2
 
 
 def test_different_conditions_under_same_name_are_kept(tmp_path):
@@ -132,6 +133,7 @@ def test_chinese_experiment_name_is_preserved_in_result_folder(tmp_path):
     manager = SimulationRunManager(tmp_path / "simulations")
     result = manager.create_run({"experiment_name": "双智能体基线实验", "map_id": "map-a"})
     assert result.parent.name == "双智能体基线实验"
+    assert result.parent.parent.name == "map-a"
     assert manager.find_experiments("双智能体基线实验")
 
 
@@ -157,16 +159,58 @@ def test_experiment_config_accepts_dynamic_two_n_step_limit(tmp_path):
 
     config = {
         "experiment_name": "dynamic-limit",
-        "map": {"source": "generated"},
-        "scenario": {},
-        "algorithms": {
-            "agent_a": {"name": "random_walk"},
-            "agent_b": {"name": "random_walk"},
+        "map": {
+            "source": "generated", "width": 8, "height": 6,
+            "obstacle_ratio": 0.2, "seed": 42,
         },
-        "simulation": {"max_steps": "2n"},
-        "visualization": {"mode": "headless"},
+        "scenario": {"start_seed": 2026, "connectivity": 4},
+        "algorithms": {
+            "agent_a": {"name": "random_walk", "initial_heading": "up"},
+            "agent_b": {"name": "random_walk", "initial_heading": "up"},
+        },
+        "simulation": {"max_steps": "2n", "algorithm_seed": 2026},
+        "visualization": {"mode": "headless", "interval_ms": 180},
+        "recording": {"flush_every_steps": 256},
+        "output": {"root_dir": "results/experiments"},
     }
     path = tmp_path / "dynamic.json"
     path.write_text(json.dumps(config), encoding="utf-8")
     loaded = ExperimentConfig.load(path)
     assert loaded.section("simulation")["max_steps"] == "2n"
+
+
+def test_all_shipped_profiles_use_the_same_validated_schema():
+    from pathlib import Path
+    from experiments.experiment_config import ExperimentConfig
+
+    profile_dir = Path(__file__).resolve().parents[1] / "configs" / "experiments"
+    profiles = sorted(profile_dir.glob("*.json"))
+    assert profiles
+    for profile in profiles:
+        config = ExperimentConfig.load(profile)
+        assert config.experiment_name
+        assert config.section("recording")["flush_every_steps"] > 0
+        assert config.section("output")["root_dir"] == "results/experiments"
+        assert config.section("visualization")["mode"] == "headless"
+
+
+def test_result_search_uses_cached_index_without_recursive_rebuild(tmp_path, monkeypatch):
+    manager = SimulationRunManager(tmp_path / "results")
+    result = manager.create_run({
+        "experiment_name": "cached-index",
+        "map_id": "map-a",
+        "algorithm_a": "dfs",
+        "algorithm_b": "bfs",
+        "algorithm_a_config": {"handedness": "left"},
+        "algorithm_b_config": {"handedness": "right"},
+        "algorithm_seed": 7,
+        "max_steps": 100,
+    })
+
+    def unexpected_rebuild():
+        raise AssertionError("Search should use the cached index, not scan result folders.")
+
+    monkeypatch.setattr(manager, "rebuild_index", unexpected_rebuild)
+    matches = manager.find_experiments("cached-index", map_id="map-a")
+    assert len(matches) == 1
+    assert matches[0]["relative_path"] == result.relative_to(manager.root_directory).as_posix()

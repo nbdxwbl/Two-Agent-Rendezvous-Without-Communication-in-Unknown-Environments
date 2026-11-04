@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum, IntEnum
-from typing import Any
+from collections.abc import Sequence
+from typing import AbstractSet, Any
 
 from maps.base_map import Position
 
@@ -94,23 +95,84 @@ class LocalObservation:
         )
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, init=False)
 class AgentObservation:
     """Immutable decision input exposing only one agent's private knowledge."""
 
     agent_id: str
     step: int
     position: Position
-    known_cells: tuple[ObservationCell, ...]
-    visited_cells: tuple[Position, ...]
-    visit_counts: tuple[tuple[Position, int], ...]
-    trajectory: tuple[Position, ...]
+    _known_cells_view: Sequence[ObservationCell]
+    _visited_cells_view: AbstractSet[Position]
+    _visit_counts_view: Sequence[tuple[Position, int]]
+    _trajectory_view: Sequence[Position]
     latest_observation: LocalObservation
+    _known_map_snapshot: Any = None
+    _visited_snapshot: Any = None
+    known_map_version: int = 0
+
+    def __init__(
+        self,
+        agent_id: str,
+        step: int,
+        position: Position,
+        known_cells: Sequence[ObservationCell],
+        visited_cells: AbstractSet[Position] | Sequence[Position],
+        visit_counts: Sequence[tuple[Position, int]],
+        trajectory: Sequence[Position],
+        latest_observation: LocalObservation,
+        *,
+        _known_map_snapshot: Any = None,
+        _visited_snapshot: Any = None,
+        known_map_version: int = 0,
+    ) -> None:
+        # Keep the original public constructor keywords while allowing the
+        # simulator to pass lazy step-bounded views internally.
+        object.__setattr__(self, "agent_id", agent_id)
+        object.__setattr__(self, "step", int(step))
+        object.__setattr__(self, "position", tuple(position))
+        object.__setattr__(self, "_known_cells_view", known_cells)
+        object.__setattr__(self, "_visited_cells_view", visited_cells)
+        object.__setattr__(self, "_visit_counts_view", visit_counts)
+        object.__setattr__(self, "_trajectory_view", trajectory)
+        object.__setattr__(self, "latest_observation", latest_observation)
+        object.__setattr__(self, "_known_map_snapshot", _known_map_snapshot)
+        object.__setattr__(self, "_visited_snapshot", _visited_snapshot)
+        object.__setattr__(self, "known_map_version", int(known_map_version))
+
+    @property
+    def known_cells(self) -> tuple[ObservationCell, ...]:
+        """Return the original tuple-style API, materialized only on demand."""
+        return tuple(self._known_cells_view)
+
+    @property
+    def visited_cells(self) -> tuple[Position, ...]:
+        return tuple(self._visited_cells_view)
+
+    @property
+    def visit_counts(self) -> tuple[tuple[Position, int], ...]:
+        return tuple(self._visit_counts_view)
+
+    @property
+    def trajectory(self) -> tuple[Position, ...]:
+        return tuple(self._trajectory_view)
 
     @property
     def known_map(self) -> dict[Position, CellState]:
-        """Return a defensive copy of the agent's known cells."""
+        """Return a defensive, independent dictionary for external policies."""
         return {cell.position: cell.state for cell in self.known_cells}
+
+    def known_state(self, position: Position) -> CellState | None:
+        """Look up one cell without materializing the complete private map."""
+        if self._known_map_snapshot is not None:
+            return self._known_map_snapshot.get(position)
+        return self.known_map.get(position)
+
+    def has_visited(self, position: Position) -> bool:
+        """Test historical visitation without copying the complete visited set."""
+        if self._visited_snapshot is not None:
+            return position in self._visited_snapshot
+        return position in self.visited_cells
 
     @property
     def known_boundaries(self) -> tuple[Position, ...]:

@@ -1,159 +1,144 @@
-# 未知环境无通信双智能体汇合策略研究与仿真
+# Dual-Agent Rendezvous Simulation
 
-This repository implements a reproducible two-agent rendezvous simulator on static, unknown 2-D grid maps. The confirmed V1.0 model uses four-direction movement, five-cell cross-shaped local observations, independently maintained private maps, synchronous joint actions, and same-cell/adjacent rendezvous.
+Chinese quick guide: [`README_CN.md`](README_CN.md).
 
-## 1. Current implementation
+Core code for the unknown-environment, no-communication, two-agent rendezvous project.
 
-- `maps/`: binary grid maps, Moving AI map loading/saving, random map generation, connectivity, and start-position validation.
-- `maps/generated_map_manager.py`: generated maps are named by generation-condition fingerprints; identical conditions reuse/replace the same map file, while different conditions remain separate.
-- `experiments/scenario_manager.py`: reusable fixed scenarios with map fingerprints and JSON/CSV indexes. The unified workflow uses deterministic condition-derived scenario keys instead of sequential `SCN_###` numbers. Legacy numbered scenarios remain readable.
-- `simulation/`: agent state, private memory, local observations, movement, rendezvous, synchronous simulator, and step records.
-- `simulation/recorder.py`: JSONL step history, trajectory CSV, summary JSON, and map snapshots.
-- `experiments/run_manager.py`: named experiment folders and condition-based replacement. New results do not receive sequential `RUN_######` IDs.
-- `visualization/trajectory_visualizer.py`: live monitor, saved-history replay, and GIF export.
-- `algorithms/base_algorithm.py`: common strategy interface.
-- `algorithms/random_walk.py`: uniform random-walk baseline.
-- `algorithms/dfs.py`: left-/right-priority online DFS with a private parent stack and physical backtracking.
-- `algorithms/bfs.py`: left-/right-priority online BFS with a private queue; it physically navigates to the queue head through known-free cells and replans each step.
-- `algorithms/directional_search.py`: shared relative-heading, known-map path, and local-frontier helpers. The dedicated standalone `frontier_exploration.py` policy remains a later extension.
-- `experiments/single_agent_runner.py`: runs one BFS/DFS policy for A1/A2/A4/A5-style coverage baselines and reports movement and coverage metrics; saved single-agent config/index integration remains future work.
+## 1. Requirements
 
-## 2. Unified experiment configuration
+- Python 3.11-3.13
+- NumPy
+- Matplotlib (map preview and optional live debugging only)
+- pytest (development/testing only)
 
-Edit this file:
+The uploaded core-code archive intentionally omitted the original `maps/` package and benchmark maps. **Restore the original `maps/` directory from the full project before running this code.** Do not replace that directory with a reconstructed version. The simulation imports `maps.base_map`, `maps.grid_map`, `maps.map_loader`, `maps.map_generator`, and `maps.generated_map_manager`.
 
-```text
-configs/experiments/default_experiment.json
-```
+## 2. Install and run
 
-Run the experiment from the project root:
+Run commands from the project root (the directory containing `algorithms/`, `simulation/`, and `examples/`).
 
-```powershell
+```bash
+python -m pip install -r requirements.txt
 python -m examples.run_experiment
 ```
 
-Or specify another configuration:
+Run a named profile:
 
-```powershell
-python -m examples.run_experiment --config configs/experiments/my_experiment.json
+```bash
+python -m examples.run_experiment --config configs/experiments/bfs_dual_left_right.json
 ```
 
-The JSON contains the experiment name, map source and parameters, start positions or start seed, A/B policy names and parameters, maximum steps, random seed, and visualization options. The runner registers `random_walk`, `bfs`, `dfs`, and the fixed-action `scripted_demo` test policy. BFS/DFS support `handedness` (`left` or `right`) and `initial_heading` (`up`, `right`, `down`, `left`).
+For PyCharm, set the working directory to the project root and use the module name `examples.run_experiment`. The `-m` form takes a module name, not a filename: use `python -m examples.run_experiment`, not `python -m run_experiment.py`.
 
-## 3. Result naming and duplicate handling
+The default run mode is `headless`, which is the recommended mode for performance. `live` and `step` are optional debugging modes and will slow execution because they render a window during the run.
 
-New experiment results are stored as:
+The grid-search policies are CPU-bound Python algorithms. The RTX 4060 is not currently used by BFS/DFS/Random Walk; the optimization therefore targets CPU work, memory copying, and disk I/O rather than GPU kernels.
+
+## 3. Project parts
+
+| Part | Responsibility |
+|---|---|
+| `algorithms/` | Policy interface and implemented BFS, DFS, and Random Walk strategies. `directional_search.py` contains shared direction ordering and known-map path helpers. |
+| `simulation/` | Agent private memory, local observations, action resolution, synchronous simulation, rendezvous rules, and streaming record output. |
+| `experiments/` | JSON configuration validation, reusable initial scenarios, result-folder management, searchable result indexes, and single-agent experiment helpers. |
+| `tools/` | Standalone maintenance tools, including experiment-result deduplication; not part of the simulation hot path. |
+| `maps/` | Original map package and map datasets. Not included in this core-only delivery; restore it from the full project. |
+| `configs/experiments/` | Experiment profiles. Edit these JSON files to change map, starts, algorithms, seeds, limits, output location, and recording options. |
+| `configs/scenarios/` | Reusable scenario records and their scenario index. Generated/managed by the scenario manager. |
+| `visualization/` | Static map preview and optional live debugging view. Completed-run playback is handled by the separate DualAgentViewer application. |
+| `examples/` | Main experiment entry point and small scenario-search/compatibility utilities. |
+| `tests/` | Automated tests for maps, agents, algorithms, simulation, scenario management, recording, and visualization. |
+| `docs/` | Model assumptions, algorithm descriptions, architecture, experiment planning, optimization/validation, and deduplication rules. |
+| `results/experiments/` | Default generated experiment output. The folder is created automatically. |
+
+Empty placeholder modules and hard-coded legacy demos were removed. No placeholder feature was implemented as part of this cleanup.
+
+## 4. Experiment configuration
+
+The standard profile is `configs/experiments/default_experiment.json`. Other JSON files are named experiment profiles using the same schema.
+
+| Section | Parameters | Meaning |
+|---|---|---|
+| `experiment_name` | string | Human-readable experiment group name. |
+| `map` | `source`, `category`, `map_name`, or generated-map fields | Select a Moving AI map, a simple test map, or generate a map. |
+| `scenario` | `start_seed`, `agent_a_start`, `agent_b_start`, `require_distinct_starts`, `require_same_component`, `connectivity` | Select reproducible starts or specify both coordinates manually. Set both manual coordinates or leave both `null`. |
+| `algorithms.agent_a` | `name`, `handedness`, `initial_heading` | Agent A policy and its direction preferences. |
+| `algorithms.agent_b` | `name`, `handedness`, `initial_heading` | Agent B policy and its direction preferences. |
+| `simulation` | `max_steps`, `algorithm_seed` | Use `2n` for twice the shared component size, or a fixed non-negative integer. A and B receive independent seed streams (`seed` and `seed + 1`). |
+| `visualization` | `mode`, `interval_ms` | `headless` for normal runs; `live` or `step` only for debugging. GIF export has been removed. |
+| `recording` | `flush_every_steps` | Flush the streaming step log after this many records. Lower values improve crash recovery; higher values reduce I/O overhead. |
+| `output` | `root_dir` | Result root, relative to the project root unless absolute. Default: `results/experiments`. |
+
+JSON does not support comments. Explanations for each setting are kept in `configs/experiments/README.md` so the experiment JSON remains valid and directly loadable.
+
+## 5. Result directory and files
+
+Every execution receives a unique run ID. Repeating the same configuration does **not** overwrite an earlier run.
 
 ```text
-results/raw/simulations/
+results/experiments/
 ├── experiment_index.json
 ├── experiment_index.csv
-└── <experiment_name>/
-    └── <condition_fingerprint>/
-        ├── experiment_metadata.json
-        ├── map_snapshot.map
-        ├── steps.jsonl
-        ├── trajectory.csv
-        ├── summary.json
-        └── animation.gif
+└── <algorithm_A>__<algorithm_B>/
+    └── <map_id>/
+        └── <experiment_name>/
+            └── run_<timestamp>_seed<seed>_<token>/
+                ├── experiment_metadata.json
+                ├── config_snapshot.json
+                ├── map_snapshot.map
+                ├── steps.jsonl
+                ├── trajectory.csv
+                └── summary.json
 ```
 
-The experiment name is the primary search key. The condition fingerprint is calculated from the scientific conditions: map identity/content, initial positions and scenario, algorithms and their parameters, random seeds, maximum steps, and model assumptions.
+- `experiment_metadata.json`: scientific conditions, identifiers, status, timing, and final statistics.
+- `config_snapshot.json`: exact JSON configuration used for the run.
+- `map_snapshot.map`: normalized map snapshot for later inspection and DualAgentViewer.
+- `steps.jsonl`: one JSON object per step, including step 0; written incrementally.
+- `trajectory.csv`: compact position/action/status series; written incrementally.
+- `summary.json`: final summary and agent statistics.
+- `experiment_index.csv`: Excel-friendly index for filtering and comparing runs.
+- `experiment_index.json`: structured index for programmatic search.
 
-- Same experiment name + exactly the same conditions: the old result folder is replaced, so duplicate output is not accumulated.
-- Same experiment name + different conditions: a separate fingerprint folder is retained.
-- Same generated-map name + exactly the same generation parameters: the same `.map` and sidecar `.json` are rewritten.
-- Different generated-map parameters: a different deterministic map filename is used.
+The run folder preserves the filenames and JSONL step-record schema expected by DualAgentViewer. Select an individual run folder or the `results/experiments/` root in the viewer. Legacy `results/raw/simulations/` output is no longer used. The current runner writes to `output.root_dir` (default: `results/experiments`). Remove any old `results/raw/` directory manually after confirming it contains no data you need.
 
-Use `SimulationRunManager.find_experiments("experiment_name")` or open `experiment_index.csv` to browse results. If one experiment name has multiple condition sets, use the `condition_fingerprint` column to select one for replay.
+`SimulationRunManager.find_experiments(...)` searches the cached index. If result folders are moved, manually deleted, or copied outside the manager, call `rebuild_index()` once to refresh it.
 
-Old `RUN_######` result folders and `SCN_###` scenario files are not automatically deleted. The new code can still read legacy run records where applicable.
+## 6. Performance-oriented changes
 
-## 4. Confirmed model rules
+- Agent decision snapshots are lazy, read-only, and step-bounded. They no longer sort/copy the complete known map, visited set, visit-count table, and trajectory at every time step.
+- Built-in policies use `observation.known_state(position)` and `observation.has_visited(position)` rather than repeatedly materializing full dictionaries/sets.
+- BFS uses a reverse-BFS distance field. The field is reused while the target and private map version remain unchanged, and invalidated when new knowledge is observed. Direction-priority tie-breaking remains explicit.
+- Initial connected-component analysis shares one traversal when A and B start in the same component. Initial status no longer runs a redundant reachability traversal.
+- Scenario records are reused for the same seeded/manual initial conditions.
+- JSONL and CSV files stay open during a run and are flushed periodically. JSONL uses compact separators.
+- The main experiment entry point disables duplicate in-memory `StepRecord`, observation-history, action-history, and blocked-action logs because the recorder streams every step to disk. The compact trajectory and visit state remain available to policies. Direct `Simulator`/`Agent` use retains histories by default for tests and interactive callers.
+- Result indexes are updated incrementally. They are no longer rebuilt by recursively scanning every old run after each metadata update.
+- Moving AI map lookup checks the configured category path first and only searches recursively as a fallback.
 
-- Movement: up, down, left, right, or wait.
-- Observation: current cell plus up/right/down/left; no diagonal observations.
-- Obstacles and map boundaries are directly observable in the five-cell view.
-- Each agent owns its own known map, visit history, and trajectory.
-- Both strategies decide from the same pre-step snapshot; both actions are collected before either move is applied.
-- Obstacle and boundary moves are blocked and recorded separately.
-- Same-cell and orthogonally adjacent final positions both count as rendezvous.
-- Different four-connected start components terminate as `UNREACHABLE`; the per-experiment `max_steps` limit terminates as `TIMEOUT`.
+## 7. GIF removal and visualization
 
-See `docs/model_assumptions.md` and `docs/architecture.md` for the full specification.
+GIF generation, saved-run animation export, and the GIF-only replay entry point were removed. `visualization/trajectory_visualizer.py` remains only as an optional live debugging window. Use DualAgentViewer to inspect completed experiments step by step without generating animation files.
 
-## 5. Replay and visualization
+## 8. Tests and validation
 
-Edit `EXPERIMENT_NAME` in `examples/replay_simulation.py`, then run:
+Run:
 
-```powershell
-python -m examples.replay_simulation
-```
-
-If that experiment name has multiple condition sets, also set `CONDITION_FINGERPRINT` using the value from `experiment_index.csv`.
-
-Visualization modes in the JSON config:
-
-- `live`: live animation during execution;
-- `step`: press Enter to advance one joint time step;
-- `headless`: run without a live window;
-- `gif`: run headlessly and export a GIF.
-
-## 6. Strategy interface
-
-A strategy implements:
-
-```python
-from algorithms.base_algorithm import BaseAlgorithm
-from simulation.records import Action, AgentObservation
-
-class MyStrategy(BaseAlgorithm):
-    name = "my_strategy"
-
-    def select_action(self, observation: AgentObservation) -> Action:
-        # Use only this agent's private observation and memory.
-        return Action.WAIT
-```
-
-The strategy receives no `Environment`, full `GridMap`, peer position, or peer memory.
-
-## 7. Tests and dependencies
-
-```powershell
+```bash
 python -m pytest -q
 ```
 
-Install dependencies from `requirements.txt`. Pillow is used for GIF export. Interactive live display depends on a Matplotlib GUI backend supported by the local Python/PyCharm installation.
+The full test suite requires the original `maps/` package. It was not present in the uploaded core-only archive, so restore it before running the complete map and end-to-end tests.
 
-## 8. BFS/DFS strategy presets
 
-- `configs/experiments/dfs_dual_left_right.json`: dual-agent left-priority DFS for A and right-priority DFS for B.
-- `configs/experiments/bfs_dual_left_right.json`: dual-agent left-priority BFS for A and right-priority BFS for B.
-- `configs/experiments/eight_cell_ring_*.json`: fixed eight-cell ring tests for same-direction and opposite-heading initialization.
+## Experiment result deduplication
 
-Run a preset with `python -m examples.run_experiment --config <path>`. The current `Simulator` is dual-agent. Single-agent groups A1/A2/A4/A5 can be executed through `run_single_agent_exploration`; their named config/index persistence is not yet integrated.
+The standalone maintenance command previews exact duplicate deterministic runs and, only after confirmation, removes duplicate run folders and updates both cached indexes. Preview mode creates no report by default. A successful cleanup writes one rolling `deduplication_report.csv`, overwriting the previous report; use `--report` to archive a separate report. It is not imported by the experiment runner. See `docs/experiment_deduplication.md` for the detailed rules.
 
-The DFS `2(n-1)` movement bound is for one agent completely traversing a finite connected graph and returning along its DFS tree. It is not a dual-agent rendezvous bound. BFS uses a queue for exploration order and a separate known-map BFS path planner for physical movement; queue expansions are not movement steps.
+```bash
+python -m tools.deduplicate_results
+python -m tools.deduplicate_results --apply
+python -m tools.deduplicate_results --verify
+```
 
-### Dynamic step budget
-
-Standard experiment configurations set `simulation.max_steps` to `"2n"`.
-The simulator resolves `n` as the number of free cells in the shared
-four-connected component of the two start positions and uses `2*n`
-synchronous rounds. This ground-truth count is used only by the simulator
-for termination and is not exposed to either agent. An integer may still
-be supplied for targeted tests. The `2n` budget is an experimental cutoff
-inspired by the stated Waiting-for-Mom bound, not a proven guarantee for
-all implemented strategies.
-
-## V1.6 — Straight approach and wall-follow-priority BFS/DFS
-
-- Both directional policies continue along `initial_heading` until a wall is
-  detected on the preferred hand side or the forward cell is blocked.
-- On first front-wall contact, left-hand policies step right and right-hand
-  policies step left when that neighbor is known free, placing the continuous
-  front wall on the corresponding hand side.
-- DFS applies handed wall-side priority to unexplored local branches and keeps
-  explicit parent backtracking. BFS applies handed priority to queue expansion;
-  its physical route to a queued node remains a shortest path on the known map.
-- Algorithms still receive only each agent's private `AgentObservation`.
+Report policy: preview mode creates no report by default. A successful `--apply` cleanup writes one fixed `deduplication_report.csv`, replacing the previous report. Use `--report <path>` to explicitly archive a preview or cleanup report. Legacy timestamped reports are not automatically deleted; see `docs/deduplication_report_policy.md`.

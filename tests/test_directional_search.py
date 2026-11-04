@@ -231,3 +231,58 @@ def test_single_agent_runner_supports_dfs_and_bfs_coverage_baselines():
         assert result.completed
         assert result.coverage_ratio == 1.0
         assert result.unique_visited_cells == grid_map.free_cell_count
+
+
+def test_reverse_distance_field_preserves_forward_bfs_tie_breaking():
+    from collections import deque
+    from types import SimpleNamespace
+
+    from algorithms.directional_search import (
+        ACTION_DELTAS,
+        known_map_shortest_path,
+        relative_action_order,
+    )
+    from simulation.records import CellState
+
+    grid_map = generate_empty_map(5, 4)
+    # Add a small obstacle pattern with multiple shortest routes.
+    grid_map.grid[1, 2] = 1
+    grid_map.grid[2, 2] = 1
+    observation = SimpleNamespace(
+        known_state=lambda p: (
+            CellState.FREE if grid_map.is_free(p) else CellState.OBSTACLE
+        ),
+        known_map_version=0,
+    )
+
+    def reference_path(start, goal, heading, handedness):
+        if start == goal:
+            return [start]
+        queue = deque([start])
+        parent = {start: None}
+        while queue:
+            current = queue.popleft()
+            for action in relative_action_order(heading, handedness):
+                dx, dy = ACTION_DELTAS[action]
+                neighbor = (current[0] + dx, current[1] + dy)
+                if not grid_map.is_free(neighbor) or neighbor in parent:
+                    continue
+                parent[neighbor] = current
+                if neighbor == goal:
+                    path = [goal]
+                    cursor = goal
+                    while parent[cursor] is not None:
+                        cursor = parent[cursor]
+                        path.append(cursor)
+                    return list(reversed(path))
+                queue.append(neighbor)
+        return None
+
+    free_cells = grid_map.free_positions()
+    for start in free_cells:
+        for goal in free_cells:
+            for heading in (Action.UP, Action.RIGHT, Action.DOWN, Action.LEFT):
+                for handedness in ("left", "right"):
+                    assert known_map_shortest_path(
+                        observation, start, goal, heading, handedness
+                    ) == reference_path(start, goal, heading, handedness)

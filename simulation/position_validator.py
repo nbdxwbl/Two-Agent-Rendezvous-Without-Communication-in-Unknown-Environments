@@ -164,18 +164,10 @@ def sample_start_positions(
 
     positions = [tuple(candidates[int(index)]) for index in indices]
 
-    # Keep the sampler and validator consistent.
+    # Validate each sampled cell. Distinctness is guaranteed by the sampling
+    # mode, and same-component sampling already draws both positions from the
+    # same precomputed component; a second connectivity traversal is redundant.
     for position in positions:
         validate_position(grid_map, position)
-
-    if count == 2:
-        validate_start_positions(
-            grid_map,
-            positions[0],
-            positions[1],
-            require_distinct=require_distinct,
-            require_same_component=require_same_component,
-            connectivity=connectivity,
-        )
 
     return positions

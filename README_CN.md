@@ -75,3 +75,8 @@ python -m tools.deduplicate_results --verify
 只有种子明确、实验已完成、条件指纹一致且轨迹和结果也一致的 Run 才会被去重。种子为 `null` 或相同条件产生不同轨迹时会保留并报告。默认预览不生成报告；成功执行清理后才生成并覆盖 `deduplication_report.csv`。如需保存单次预览报告，可使用 `--report 自定义路径.csv`。详细规则见 `docs/experiment_deduplication.md`。
 
 报告文件策略：普通预览不生成报告；只有 `--apply` 实际完成清理后才生成固定名称 `deduplication_report.csv`，下一次成功清理会覆盖它。需要归档某次预览时，显式指定 `--report <路径>`。旧版已生成的带时间戳报告不会自动删除，可按 `docs/deduplication_report_policy.md` 中的 PowerShell 命令一次性清理。
+
+
+## 结果目录说明
+
+新版实验入口默认将结果写入 `results/experiments/`。旧版 `results/raw/simulations/` 已停止使用；如果该目录仍存在，通常是旧代码/旧配置运行留下的历史目录，不会由新版默认入口继续写入。确认不再需要后可手动删除。

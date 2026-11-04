@@ -64,7 +64,7 @@ def known_free_neighbors(
     include_back: bool = True,
 ) -> list[tuple[Action, Position]]:
     """List known-free neighbors in the requested relative direction order."""
-    known = observation.known_map
+    known_state = observation.known_state
     ordered = relative_action_order(heading, handedness)
     if not include_back:
         ordered = ordered[:3]
@@ -73,9 +73,79 @@ def known_free_neighbors(
     for action in ordered:
         dx, dy = ACTION_DELTAS[action]
         target = (x + dx, y + dy)
-        if known.get(target) is CellState.FREE:
+        if known_state(target) is CellState.FREE:
             result.append((action, target))
     return result
+
+
+def known_map_distance_field(
+    observation: AgentObservation,
+    start: Position,
+    goal: Position,
+) -> dict[Position, int] | None:
+    """Build distances outward from ``goal`` until ``start`` is discovered.
+
+    Only already-known FREE cells are traversed. Stopping when ``start`` is
+    discovered is sufficient: every cell at a smaller distance has already
+    been assigned a distance, which is all a shortest-path next-step query
+    needs. The field can be reused as the agent follows the route while its
+    private map remains unchanged.
+    """
+    if start == goal:
+        return {goal: 0}
+    known_state = observation.known_state
+    if known_state(start) is not CellState.FREE or known_state(goal) is not CellState.FREE:
+        return None
+
+    queue = deque([goal])
+    distance: dict[Position, int] = {goal: 0}
+    found = False
+    while queue and not found:
+        current = queue.popleft()
+        next_distance = distance[current] + 1
+        x, y = current
+        for dx, dy in ((0, -1), (1, 0), (0, 1), (-1, 0)):
+            neighbor = (x + dx, y + dy)
+            if neighbor in distance or known_state(neighbor) is not CellState.FREE:
+                continue
+            distance[neighbor] = next_distance
+            if neighbor == start:
+                found = True
+                break
+            queue.append(neighbor)
+
+    return distance if start in distance else None
+
+
+def next_step_from_distance_field(
+    observation: AgentObservation,
+    current: Position,
+    goal: Position,
+    heading: Action,
+    handedness: str,
+    distance: dict[Position, int],
+) -> tuple[Action, Position] | None:
+    """Choose the first priority-ordered neighbor that reduces goal distance.
+
+    Greedy descent over exact BFS distances returns a shortest path. Applying
+    the same fixed relative action order as the original forward BFS preserves
+    its shortest-path tie-breaking rule.
+    """
+    if current == goal:
+        return None
+    current_distance = distance.get(current)
+    if current_distance is None:
+        return None
+    known_state = observation.known_state
+    for action in relative_action_order(heading, handedness):
+        dx, dy = ACTION_DELTAS[action]
+        neighbor = (current[0] + dx, current[1] + dy)
+        if (
+            known_state(neighbor) is CellState.FREE
+            and distance.get(neighbor) == current_distance - 1
+        ):
+            return action, neighbor
+    return None
 
 
 def known_map_shortest_path(
@@ -85,33 +155,24 @@ def known_map_shortest_path(
     heading: Action,
     handedness: str,
 ) -> list[Position] | None:
-    """BFS path through already-known FREE cells; None means not connected."""
+    """Shortest path through known FREE cells with the original tie order."""
     if start == goal:
         return [start]
-    known = observation.known_map
-    if known.get(start) is not CellState.FREE or known.get(goal) is not CellState.FREE:
+    distance = known_map_distance_field(observation, start, goal)
+    if distance is None:
         return None
 
-    queue = deque([start])
-    parent: dict[Position, Position | None] = {start: None}
-    while queue:
-        current = queue.popleft()
-        for action, neighbor in known_free_neighbors(
-            observation, current, heading, handedness, include_back=True
-        ):
-            if neighbor in parent:
-                continue
-            parent[neighbor] = current
-            if neighbor == goal:
-                path = [goal]
-                cursor = goal
-                while parent[cursor] is not None:
-                    cursor = parent[cursor]  # type: ignore[assignment]
-                    path.append(cursor)
-                path.reverse()
-                return path
-            queue.append(neighbor)
-    return None
+    path = [start]
+    current = start
+    while current != goal:
+        next_step = next_step_from_distance_field(
+            observation, current, goal, heading, handedness, distance
+        )
+        if next_step is None:
+            return None
+        _, current = next_step
+        path.append(current)
+    return path
 
 
 
@@ -157,26 +218,26 @@ def wall_contact_decision(
     if handedness not in {"left", "right"}:
         raise ValueError("handedness must be 'left' or 'right'")
 
-    known = observation.known_map
+    known_state = observation.known_state
     x, y = observation.position
     hand_turn = "left" if handedness == "left" else "right"
     hand_direction = turn_action(heading, hand_turn)
     hdx, hdy = ACTION_DELTAS[hand_direction]
     hand_position = (x + hdx, y + hdy)
-    hand_state = known.get(hand_position)
+    hand_state = known_state(hand_position)
     if hand_state in {CellState.OBSTACLE, CellState.BOUNDARY}:
         return True, None
 
     fdx, fdy = ACTION_DELTAS[heading]
     forward_position = (x + fdx, y + fdy)
-    forward_state = known.get(forward_position)
+    forward_state = known_state(forward_position)
     if forward_state in {CellState.OBSTACLE, CellState.BOUNDARY}:
         # Move away from the front wall so it lies on the preferred hand side.
         alignment_turn = "right" if handedness == "left" else "left"
         alignment_action = turn_action(heading, alignment_turn)
         adx, ady = ACTION_DELTAS[alignment_action]
         alignment_position = (x + adx, y + ady)
-        if known.get(alignment_position) is CellState.FREE:
+        if known_state(alignment_position) is CellState.FREE:
             return True, alignment_action
         return True, None
 

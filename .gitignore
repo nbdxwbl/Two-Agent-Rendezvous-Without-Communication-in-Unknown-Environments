@@ -21,8 +21,11 @@ env/
 .DS_Store
 Thumbs.db
 
-# Large raw outputs are kept locally but not committed to Git
-results/raw/*
-!results/raw/.gitkeep
+# Generated maps and experiment results
+maps/generated/*
+!maps/generated/.gitkeep
+results/experiments/*
+!results/experiments/.gitkeep
 results/tmp/*
 !results/tmp/.gitkeep
+results/raw/

@@ -53,12 +53,11 @@ class RandomWalkPolicy(BaseAlgorithm):
 
     @staticmethod
     def _candidate_actions(observation: AgentObservation) -> list[Action]:
-        known_map = observation.known_map
         x, y = observation.position
         candidates: list[Action] = []
         for action, (dx, dy) in _ACTION_DELTAS:
             target: Position = (x + dx, y + dy)
-            if known_map.get(target) is CellState.FREE:
+            if observation.known_state(target) is CellState.FREE:
                 candidates.append(action)
         return candidates
 

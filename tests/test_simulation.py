@@ -1,3 +1,5 @@
+import pytest
+
 from maps.grid_map import GridMap
 from maps.map_generator import generate_empty_map
 from simulation.environment import Environment
@@ -318,3 +320,33 @@ def test_fixed_step_limit_remains_available_as_explicit_override():
     )
     assert simulator.max_steps == 7
     assert simulator.step_limit_rule == "fixed"
+
+
+def test_streaming_mode_can_disable_duplicate_in_memory_history(tmp_path):
+    from experiments.run_manager import SimulationRunManager
+    from simulation.recorder import SimulationRecorder
+
+    recorder = SimulationRecorder(SimulationRunManager(tmp_path / "results"))
+    simulator = Simulator(
+        generate_empty_map(4, 2),
+        (0, 0),
+        (3, 0),
+        FixedPolicy(Action.RIGHT),
+        FixedPolicy(Action.LEFT),
+        max_steps=4,
+        recorder=recorder,
+        retain_history=False,
+    )
+    summary = simulator.run()
+    assert summary.status.is_success
+    assert simulator.step_records == []
+    assert simulator.agent_a.observation_history == []
+    assert simulator.agent_a.action_history == []
+    assert simulator.agent_a.blocked_actions == []
+    assert len(simulator.agent_a.trajectory) == summary.steps + 1
+    with pytest.raises(RuntimeError, match="retention is disabled"):
+        list(simulator.iter_history())
+    assert recorder.run_directory is not None
+    lines = (recorder.run_directory / "steps.jsonl").read_text(encoding="utf-8").splitlines()
+    assert len(lines) == summary.steps + 1
+    assert (recorder.run_directory / "trajectory.csv").is_file()

@@ -134,7 +134,6 @@ class DepthFirstExplorationPolicy(BaseAlgorithm):
         elif self._stack[-1] != current:
             self._stack = self._stack[: self._stack.index(current) + 1]
 
-        visited = set(observation.visited_cells)
 
         # Phase 1: preserve the initial heading until the preferred hand-side
         # wall is observed or the forward cell is a known wall/boundary.
@@ -142,12 +141,12 @@ class DepthFirstExplorationPolicy(BaseAlgorithm):
         if not self._wall_contacted:
             dx, dy = ACTION_DELTAS[self._heading]
             forward_target = (current[0] + dx, current[1] + dy)
-            forward_state = observation.known_map.get(forward_target)
+            forward_state = observation.known_state(forward_target)
             contacted, alignment_action = wall_contact_decision(
                 observation, self._heading, self.handedness
             )
             if not contacted and forward_state is CellState.FREE and forward_target not in self._approach_seen:
-                if forward_target not in self._discovered and forward_target not in visited:
+                if forward_target not in self._discovered and not observation.has_visited(forward_target):
                     self._discovered.add(forward_target)
                     self._parent[forward_target] = current
                     self._pending = (current, forward_target, "descend")
@@ -160,7 +159,7 @@ class DepthFirstExplorationPolicy(BaseAlgorithm):
                 if alignment_action is not None:
                     adx, ady = ACTION_DELTAS[alignment_action]
                     alignment_target = (current[0] + adx, current[1] + ady)
-                    if alignment_target not in self._discovered and alignment_target not in visited:
+                    if alignment_target not in self._discovered and not observation.has_visited(alignment_target):
                         self._discovered.add(alignment_target)
                         self._parent[alignment_target] = current
                         self._pending = (current, alignment_target, "descend")
@@ -172,7 +171,7 @@ class DepthFirstExplorationPolicy(BaseAlgorithm):
                 observation, current, self._heading, self.handedness,
                 include_back=True,
             )
-            if item[1] not in self._discovered and item[1] not in visited
+            if item[1] not in self._discovered and not observation.has_visited(item[1])
         ]
         candidates = local_frontier_candidates(candidates)
 

@@ -1,10 +1,10 @@
 {
   "experiment_name": "two_rooms_one_door_dfs",
   "map": {
-    "source": "simple_test",
-    "map_name": "two_rooms_one_door_w11_h7.map",
-    "category": "02_rendezvous"
-},
+    "source": "movingai",
+    "map_name": "maze512-1-0.map",
+    "category": "maze-map"
+  },
   "scenario": {
     "start_seed": 2026,
     "require_distinct_starts": true,
@@ -16,11 +16,13 @@
   "algorithms": {
     "agent_a": {
       "name": "dfs",
-      "handedness": "left"
+      "handedness": "left",
+      "initial_heading": "up"
     },
     "agent_b": {
       "name": "dfs",
-      "handedness": "right"
+      "handedness": "right",
+      "initial_heading": "up"
     }
   },
   "simulation": {
@@ -29,8 +31,12 @@
   },
   "visualization": {
     "mode": "headless",
-    "interval_ms": 200,
-    "save_gif":true,
-    "gif_fps": 5
+    "interval_ms": 180
+  },
+  "recording": {
+    "flush_every_steps": 256
+  },
+  "output": {
+    "root_dir": "results/experiments"
   }
 }
