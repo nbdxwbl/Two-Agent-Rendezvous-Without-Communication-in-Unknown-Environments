@@ -1,0 +1,102 @@
+from __future__ import annotations
+
+import csv
+import json
+from pathlib import Path
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+PROJECT = ROOT
+sys.path.insert(0, str(ROOT))
+
+from tools.batch_experiment_manager import expand_cases, load_json, row_from_result
+from tools.deduplicate_results import _summary_file_info, manage_batch_summaries
+
+
+def test_example_batch_expands_to_27_cases():
+    batch = load_json(ROOT / 'configs' / 'batches' / 'example_batch.json')
+    base = {
+        'experiment_name': 'base',
+        'map': {'source': 'movingai', 'category': 'maze', 'map_name': 'placeholder.map'},
+        'scenario': {'start_seed': 2026, 'require_distinct_starts': True,
+                     'require_same_component': True, 'connectivity': 4,
+                     'agent_a_start': None, 'agent_b_start': None},
+        'algorithms': {
+            'agent_a': {'name': 'dfs', 'handedness': 'left', 'initial_heading': 'up'},
+            'agent_b': {'name': 'dfs', 'handedness': 'right', 'initial_heading': 'up'}
+        },
+        'simulation': {'max_steps': '2n', 'algorithm_seed': 2026},
+        'visualization': {'mode': 'headless'},
+        'recording': {'flush_every_steps': 256},
+        'output': {'root_dir': 'results/experiments'}
+    }
+    cases = expand_cases(batch, base)
+    assert len(cases) == 27
+    assert cases[0]['map']['map_name'] == 'maze_corridor1_32.map'
+    assert cases[-1]['simulation']['algorithm_seed'] == 2028
+    assert cases[0]['visualization']['mode'] == 'headless'
+
+
+def test_summary_row_has_steps_over_2n(tmp_path):
+    run_dir = tmp_path / 'run'
+    run_dir.mkdir()
+    (run_dir / 'experiment_metadata.json').write_text(json.dumps({
+        'run_id': 'run_1', 'map_width': 32, 'map_height': 32,
+        'map_free_cells': 700, 'common_component_size_n': 700,
+        'agent_a_start': [1, 1], 'agent_b_start': [2, 2],
+        'initial_distance': 2, 'started_at': '2026-01-01T00:00:00+00:00',
+        'finished_at': '2026-01-01T00:00:02+00:00', 'status': 'success_adjacent',
+        'experiment_conditions': {'example': True}
+    }), encoding='utf-8')
+    (run_dir / 'summary.json').write_text(json.dumps({
+        'steps': 350, 'max_steps': 1400, 'status': 'success_adjacent',
+        'success': True, 'final_distance': 1, 'elapsed_seconds': 2.0,
+        'started_at': '2026-01-01T00:00:00+00:00', 'finished_at': '2026-01-01T00:00:02+00:00'
+    }), encoding='utf-8')
+    config = {
+        'map': {'source': 'movingai', 'category': 'maze', 'map_name': 'test.map'},
+        'scenario': {'start_seed': 1}, 'simulation': {'algorithm_seed': 1},
+        'algorithms': {'agent_a': {'name': 'dfs'}, 'agent_b': {'name': 'bfs'}}
+    }
+    row, _ = row_from_result(1, config, run_dir, None)
+    assert row['two_n_steps'] == 1400
+    assert row['steps_over_2n'] == 0.25
+    assert row['steps_over_2n_percent'] == 25.0
+
+
+def _write_batch_csv(path: Path, *, fingerprint: str, steps: str, run_id: str, started: str):
+    fields = ['batch_name', 'batch_fingerprint', 'batch_status', 'case_index', 'case_name',
+              'run_id', 'map_name', 'agent_a_algorithm', 'agent_b_algorithm',
+              'start_seed', 'algorithm_seed', 'steps', 'success', 'started_at',
+              'finished_at', 'elapsed_seconds', 'run_directory']
+    row = {
+        'batch_name': path.stem, 'batch_fingerprint': fingerprint, 'batch_status': 'completed',
+        'case_index': '1', 'case_name': 'case', 'run_id': run_id, 'map_name': 'map32',
+        'agent_a_algorithm': 'dfs', 'agent_b_algorithm': 'bfs', 'start_seed': '1',
+        'algorithm_seed': '1', 'steps': steps, 'success': 'True', 'started_at': started,
+        'finished_at': started, 'elapsed_seconds': '2.0', 'run_directory': f'run/{run_id}'
+    }
+    with path.open('w', newline='', encoding='utf-8-sig') as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields)
+        writer.writeheader()
+        writer.writerow(row)
+
+
+def test_summary_dedup_deletes_only_identical_outcomes(tmp_path):
+    a = tmp_path / 'batch_a.csv'
+    b = tmp_path / 'batch_b.csv'
+    _write_batch_csv(a, fingerprint='same', steps='10', run_id='r1', started='t1')
+    _write_batch_csv(b, fingerprint='same', steps='10', run_id='r2', started='t2')
+    assert _summary_file_info(a)[0] == 'same'
+    assert _summary_file_info(a)[1] == _summary_file_info(b)[1]
+    assert manage_batch_summaries(tmp_path, apply=True, yes=True) == 0
+    assert len(list(tmp_path.glob('batch_*.csv'))) == 1
+
+
+def test_summary_dedup_keeps_same_params_with_different_outcomes(tmp_path):
+    a = tmp_path / 'batch_a.csv'
+    b = tmp_path / 'batch_b.csv'
+    _write_batch_csv(a, fingerprint='same', steps='10', run_id='r1', started='t1')
+    _write_batch_csv(b, fingerprint='same', steps='11', run_id='r2', started='t2')
+    manage_batch_summaries(tmp_path, apply=True, yes=True)
+    assert len(list(tmp_path.glob('batch_*.csv'))) == 2

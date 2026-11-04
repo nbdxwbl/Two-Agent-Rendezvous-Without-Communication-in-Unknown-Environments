@@ -1,0 +1,56 @@
+{
+  "batch_name": "baseline_dual_dfs_9maps_3seeds",
+  "base_config": "configs/experiments/default_experiment.json",
+  "summary_root_dir": "results/batch_summaries",
+
+  "maps": [
+    {"name": "maze_corridor1_32", "map": {"source": "movingai", "category": "maze", "map_name": "maze_corridor1_32.map"}},
+    {"name": "maze_corridor2_48", "map": {"source": "movingai", "category": "maze", "map_name": "maze_corridor2_48.map"}},
+    {"name": "maze_corridor4_64", "map": {"source": "movingai", "category": "maze", "map_name": "maze_corridor4_64.map"}},
+    {"name": "random_low_32", "map": {"source": "movingai", "category": "random", "map_name": "random_low_32.map"}},
+    {"name": "random_medium_48", "map": {"source": "movingai", "category": "random", "map_name": "random_medium_48.map"}},
+    {"name": "random_high_64", "map": {"source": "movingai", "category": "random", "map_name": "random_high_64.map"}},
+    {"name": "rooms_8_32", "map": {"source": "movingai", "category": "rooms", "map_name": "rooms_8_32.map"}},
+    {"name": "rooms_16_48", "map": {"source": "movingai", "category": "rooms", "map_name": "rooms_16_48.map"}},
+    {"name": "rooms_32_64", "map": {"source": "movingai", "category": "rooms", "map_name": "rooms_32_64.map"}}
+  ],
+
+  "algorithm_pairs": [
+    {
+      "name": "bfs_left_vs_wait_right",
+      "agent_a": {"name": "bfs", "handedness": "left", "initial_heading": "up"},
+      "agent_b": {
+        "name": "scripted_demo",
+        "action": "wait"
+      }
+    }
+  ],
+
+  "seeds": [
+    {"name": "seed2026", "start_seed": 2026, "algorithm_seed": 2026},
+    {"name": "seed2027", "start_seed": 2027, "algorithm_seed": 2027},
+    {"name": "seed2028", "start_seed": 2028, "algorithm_seed": 2028}
+  ],
+
+  "overrides": {
+    "scenario": {
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "connectivity": 4,
+      "agent_a_start": null,
+      "agent_b_start": null
+    },
+    "simulation": {
+      "max_steps": "2n"
+    },
+    "visualization": {
+      "mode": "headless"
+    },
+    "recording": {
+      "flush_every_steps": 256
+    },
+    "output": {
+      "root_dir": "results/experiments"
+    }
+  }
+}

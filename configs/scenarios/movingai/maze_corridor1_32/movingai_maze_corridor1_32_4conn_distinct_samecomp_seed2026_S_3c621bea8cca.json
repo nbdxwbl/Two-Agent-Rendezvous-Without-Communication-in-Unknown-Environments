@@ -1,0 +1,27 @@
+{
+  "scenario_id": "S_3c621bea8cca",
+  "map_id": "maze_corridor1_32",
+  "map_source": "movingai",
+  "map_path": "maps/benchmarks/movingai/maze/maze_corridor1_32.map",
+  "map_fingerprint": "5dadff7b23ec01b3ee754a433bd3339bbd5179f1d51ca16c1de910f963509f40",
+  "map_width": 32,
+  "map_height": 32,
+  "free_cell_count": 469,
+  "blocked_cell_count": 555,
+  "agent_a_start": [
+    28,
+    5
+  ],
+  "agent_b_start": [
+    19,
+    23
+  ],
+  "start_seed": 2026,
+  "map_seed": null,
+  "connectivity": 4,
+  "require_distinct_starts": true,
+  "require_same_component": true,
+  "sampling_policy": "uniform_component_then_uniform_cells",
+  "schema_version": 1,
+  "notes": "Generated or loaded by the unified experiment configuration."
+}

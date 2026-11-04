@@ -496,6 +496,111 @@ def apply_plan(
     return deleted_count, len(plan.stale_run_ids)
 
 
+
+def _summary_file_info(path: Path) -> tuple[str | None, str | None, int]:
+    """Return batch fingerprint, stable outcome signature, and row count."""
+    import hashlib as _hashlib
+    try:
+        with path.open("r", newline="", encoding="utf-8-sig") as handle:
+            reader = csv.DictReader(handle)
+            if not reader.fieldnames or "batch_fingerprint" not in reader.fieldnames:
+                return None, None, 0
+            rows = list(reader)
+    except (OSError, UnicodeError, csv.Error):
+        return None, None, 0
+    if not rows:
+        return None, None, 0
+    fingerprints = {row.get("batch_fingerprint", "") for row in rows}
+    statuses = {row.get("batch_status", "") for row in rows}
+    if len(fingerprints) != 1 or not next(iter(fingerprints)):
+        return None, None, len(rows)
+    # Incomplete/error batches are not candidates for automatic summary deletion.
+    if statuses != {"completed"}:
+        return next(iter(fingerprints)), None, len(rows)
+    ignored = {
+        "batch_name", "batch_fingerprint", "batch_status", "run_id",
+        "started_at", "finished_at", "elapsed_seconds", "run_directory",
+        "case_index", "case_name", "batch_started_at", "batch_finished_at",
+    }
+    stable_rows = []
+    for row in rows:
+        stable_rows.append({key: value for key, value in row.items() if key not in ignored})
+    stable_rows.sort(key=lambda row: json.dumps(
+        row, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ))
+    signature = _hashlib.sha256(json.dumps(
+        stable_rows, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")).hexdigest()
+    return next(iter(fingerprints)), signature, len(rows)
+
+
+def manage_batch_summaries(root: Path, *, apply: bool, yes: bool) -> int:
+    """Preview/delete parameter-identical and outcome-identical batch CSV summaries."""
+    root = root.expanduser().resolve()
+    if not root.is_dir():
+        print(f"Batch summary directory does not exist: {root}")
+        return 0
+    groups: dict[str, list[tuple[Path, str, int]]] = {}
+    skipped = 0
+    for path in sorted(root.glob("batch_*.csv")):
+        batch_fp, output_sig, row_count = _summary_file_info(path)
+        if not batch_fp or not output_sig:
+            skipped += 1
+            continue
+        groups.setdefault(batch_fp, []).append((path, output_sig, row_count))
+
+    planned: list[tuple[Path, Path]] = []
+    conflicts = 0
+    for batch_fp, items in sorted(groups.items()):
+        if len(items) < 2:
+            continue
+        by_output: dict[str, list[tuple[Path, str, int]]] = {}
+        for item in items:
+            by_output.setdefault(item[1], []).append(item)
+        if len(by_output) > 1:
+            conflicts += 1
+            continue
+        same = next(iter(by_output.values()))
+        same.sort(key=lambda item: (item[0].stat().st_mtime, item[0].name))
+        keeper = same[0][0]
+        for duplicate, _, _ in same[1:]:
+            planned.append((duplicate, keeper))
+
+    print("\n========== BATCH SUMMARY DEDUPLICATION ==========")
+    print(f"汇总表目录：{root}")
+    print(f"可安全删除的重复汇总表：{len(planned)}")
+    print(f"参数相同但结果不同的冲突批次：{conflicts}（全部保留）")
+    print(f"无效、不完整或失败汇总表：{skipped}（跳过）")
+    for duplicate, keeper in planned:
+        print(f"  DELETE {duplicate.name} -> KEEP {keeper.name}")
+    if not apply:
+        print("仅预览：没有删除任何汇总表。使用 --summaries --apply 执行。")
+        return 0
+    if not planned:
+        print("没有可安全删除的重复汇总表。")
+        return 0
+    if not yes:
+        if not sys.stdin.isatty():
+            print("非交互删除需要同时指定 --yes。", file=sys.stderr)
+            return 2
+        answer = input(f"\n确认删除 {len(planned)} 份重复汇总表？输入 DELETE：").strip()
+        if answer != "DELETE":
+            print("已取消，没有删除文件。")
+            return 0
+    deleted = 0
+    for duplicate, keeper in planned:
+        # Re-read both files immediately before deletion to avoid stale preview decisions.
+        dup_fp, dup_sig, _ = _summary_file_info(duplicate)
+        keep_fp, keep_sig, _ = _summary_file_info(keeper)
+        if not duplicate.is_file() or not keeper.is_file() or dup_fp != keep_fp or dup_sig != keep_sig:
+            print(f"跳过已变化文件：{duplicate.name}")
+            continue
+        duplicate.unlink()
+        deleted += 1
+    print(f"已删除重复批量汇总表：{deleted}")
+    return 0
+
+
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Preview or remove exact duplicate deterministic experiment runs."
@@ -522,6 +627,15 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Rebuild the cached index from folders, then exit without deleting anything.",
     )
     parser.add_argument(
+        "--summaries", action="store_true",
+        help="Manage duplicate batch summary CSV files instead of individual experiment runs.",
+    )
+    parser.add_argument(
+        "--summary-root", type=Path,
+        default=PROJECT_ROOT / "results" / "batch_summaries",
+        help="Batch summary directory used together with --summaries.",
+    )
+    parser.add_argument(
         "--report",
         type=Path,
         default=None,
@@ -535,11 +649,15 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         parser.error("--yes requires --apply.")
     if args.verify and args.apply:
         parser.error("Use --verify separately; it only repairs the index and never deletes.")
+    if args.summaries and args.verify:
+        parser.error("--verify applies only to experiment indexes, not batch summaries.")
     return args
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
+    if args.summaries:
+        return manage_batch_summaries(args.summary_root, apply=args.apply, yes=args.yes)
     root = args.root.expanduser().resolve()
     manager = SimulationRunManager(root)
 
