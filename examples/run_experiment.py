@@ -17,6 +17,7 @@ from typing import Any
 from algorithms.bfs import BreadthFirstExplorationPolicy
 from algorithms.dfs import DepthFirstExplorationPolicy
 from algorithms.random_walk import RandomWalkPolicy
+from algorithms.god_bfs import GodBFSAgentPolicy, GodBFSPlanner
 from experiments.experiment_config import ExperimentConfig
 from experiments.run_manager import SimulationRunManager
 from experiments.scenario_manager import (
@@ -140,8 +141,14 @@ def _load_map(config: ExperimentConfig):
     raise ValueError(f"Unsupported map source: {source}")
 
 
-def _make_policy(spec: dict[str, Any]):
+def _make_policy(
+    spec: dict[str, Any], *, god_planner: GodBFSPlanner | None = None, agent_id: str | None = None
+):
     name = str(spec["name"]).strip().lower()
+    if name in {"god", "god_bfs"}:
+        if god_planner is None or agent_id not in {"A", "B"}:
+            raise ValueError("god_bfs is a paired oracle: configure it for both agents.")
+        return GodBFSAgentPolicy(god_planner, agent_id)
     if name == "scripted_demo":
         try:
             action = Action(str(spec["action"]).lower())
@@ -173,7 +180,7 @@ def _make_policy(spec: dict[str, Any]):
             initial_heading=str(spec.get("initial_heading", "up")),
         )
     raise ValueError(
-        f"Unsupported algorithm {name!r}. Available: scripted_demo, random_walk, bfs, dfs."
+        f"Unsupported algorithm {name!r}. Available: scripted_demo, random_walk, bfs, dfs, god_bfs."
     )
 
 
@@ -303,8 +310,31 @@ def run_from_config(config_path: str | Path = DEFAULT_CONFIG) -> Path:
     )
 
     algorithms_cfg = config.section("algorithms")
-    policy_a = _make_policy(algorithms_cfg["agent_a"])
-    policy_b = _make_policy(algorithms_cfg["agent_b"])
+    name_a = str(algorithms_cfg["agent_a"].get("name", "")).strip().lower()
+    name_b = str(algorithms_cfg["agent_b"].get("name", "")).strip().lower()
+    god_names = {"god", "god_bfs"}
+    god_planner = None
+    if name_a in god_names or name_b in god_names:
+        if name_a not in god_names or name_b not in god_names:
+            raise ValueError(
+                "GOD BFS is a centralized paired oracle. Both agent_a and agent_b "
+                "must use name='god_bfs'; do not mix it with an exploration policy."
+            )
+        god_planner = GodBFSPlanner(
+            grid_map, scenario.agent_a_start, scenario.agent_b_start
+        )
+        print(
+            "GOD BFS oracle plan: "
+            f"optimal_steps={god_planner.plan.rendezvous_steps}, "
+            f"A_goal={god_planner.plan.route_a.goal}, "
+            f"B_goal={god_planner.plan.route_b.goal}"
+        )
+    policy_a = _make_policy(
+        algorithms_cfg["agent_a"], god_planner=god_planner, agent_id="A"
+    )
+    policy_b = _make_policy(
+        algorithms_cfg["agent_b"], god_planner=god_planner, agent_id="B"
+    )
     simulation_cfg = config.section("simulation")
     visualization_cfg = config.section("visualization")
     recording_cfg = config.section("recording")

@@ -17,11 +17,10 @@
 
   "algorithm_pairs": [
     {
-      "name": "bfs_left_vs_wait_right",
-      "agent_a": {"name": "bfs", "handedness": "left", "initial_heading": "up"},
+      "name": "dfs_left_vs_wait_right",
+      "agent_a": {"name": "god_bfs"},
       "agent_b": {
-        "name": "scripted_demo",
-        "action": "wait"
+        "name": "god_bfs"
       }
     }
   ],

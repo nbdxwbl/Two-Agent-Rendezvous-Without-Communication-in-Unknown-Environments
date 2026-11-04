@@ -9,7 +9,7 @@ from typing import Any
 
 
 _ALLOWED_MAP_SOURCES = {"generated", "simple_test", "movingai"}
-_ALLOWED_ALGORITHMS = {"scripted_demo", "random_walk", "bfs", "bfs_left", "bfs_right", "dfs", "dfs_left", "dfs_right"}
+_ALLOWED_ALGORITHMS = {"scripted_demo", "random_walk", "bfs", "bfs_left", "bfs_right", "dfs", "dfs_left", "dfs_right", "god", "god_bfs"}
 _ALLOWED_HEADINGS = {"up", "right", "down", "left"}
 
 
@@ -101,6 +101,14 @@ class ExperimentConfig:
                 handedness = spec.get("handedness")
                 if handedness is not None and handedness not in {"left", "right"}:
                     raise ValueError(f"algorithms.{agent}.handedness must be 'left' or 'right'.")
+
+        god_a = str(algorithms["agent_a"]["name"]).lower() in {"god", "god_bfs"}
+        god_b = str(algorithms["agent_b"]["name"]).lower() in {"god", "god_bfs"}
+        if god_a != god_b:
+            raise ValueError(
+                "GOD BFS is a centralized paired oracle: both agents must use god_bfs, "
+                "or neither agent may use it."
+            )
 
         simulation = data["simulation"]
         max_steps = simulation.get("max_steps", "2n")

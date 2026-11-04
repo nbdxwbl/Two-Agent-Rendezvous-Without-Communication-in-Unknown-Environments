@@ -1,41 +1,31 @@
-# 批量实验管理器补丁安装说明
+# GOD BFS 增量补丁安装说明
 
-本压缩包是**增量补丁**，不是完整项目。它只包含新增/需要替换的工具、一个批量配置示例、测试和说明；不包含 `algorithms/`、`maps/`、`simulation/`、`.venv/` 或其他核心项目目录，避免覆盖用户现有代码。
+本补丁只包含新增算法、两个必要的现有文件修改、示例配置、测试和说明文档。不包含 algorithms 中其他算法、maps、simulation、venv 或任何实验结果，不会用无关文件覆盖项目。
 
-## 解压位置
+## 安装
 
-将压缩包内容合并到当前项目根目录，保留目录结构。需要新增：
-
-- `tools/batch_experiment_manager.py`
-- `configs/batches/example_batch.json`
-- `configs/batches/README_CN.md`
-- `docs/batch_experiment_manager.md`
-
-需要替换：
-
-- `tools/deduplicate_results.py`（增加 `--summaries` 模式；原有实验结果去重功能保留）
-
-## 使用前检查
-
-1. 确认项目根目录已有 `examples/run_experiment.py`、`experiments/experiment_config.py` 和 `tools/deduplicate_results.py`。
-2. 确认 Maps v1.1 的 9 张地图已经放到 `maps/benchmarks/movingai/maze|random|rooms/`。
-3. 确认 `configs/experiments/default_experiment.json` 可正常运行单次实验。
-4. 首先运行 `--list-only`，确认地图、算法和种子组合数量正确。
+1. 备份当前项目。
+2. 将压缩包内容解压到项目根目录，保持目录结构并允许替换同名文件。
+3. 确认新增 `algorithms/god_bfs.py`。
+4. 确认更新了 `examples/run_experiment.py` 和 `experiments/experiment_config.py`。
+5. 确认新增 `configs/experiments/god_bfs_oracle.json`。
 
 ## 运行
 
 ```powershell
-python -m tools.batch_experiment_manager --config configs/batches/example_batch.json --list-only
-python -m tools.batch_experiment_manager --config configs/batches/example_batch.json
+python -m examples.run_experiment --config configs/experiments/god_bfs_oracle.json
 ```
 
-汇总表默认放在 `results/batch_summaries/`；单次实验仍放在 `results/experiments/`。同一份 CSV 在每组实验结束后追加一行，不额外创建 checkpoint。
+## 批量实验
 
-## 去重汇总表
+现有批量管理器不需要修改。`algorithm_pairs` 中双方均填写 `{"name":"god_bfs"}` 即可，单次配置验证器会检查双方必须同时使用 GOD。
+
+## 测试
 
 ```powershell
-python -m tools.deduplicate_results --summaries
-python -m tools.deduplicate_results --summaries --apply
+python -m pytest -q tests/test_god_bfs.py
 ```
 
-先预览，再执行删除。只有参数指纹和稳定结果都相同的已完成汇总表才会删除；参数相同但结果不同的汇总表全部保留。
+## 注意
+
+GOD BFS 是完整地图 + 双方初始位置的全知集中式 oracle，作为理想信息条件下的最优上界。它不满足未知环境、无通信约束，论文中应单独标明这一点。
