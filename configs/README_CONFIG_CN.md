@@ -27,7 +27,7 @@ python -m tools.batch_experiment_manager --config configs/batches/example_batch.
 
 ```json
 {
-  "experiment_name": "dfs_shortest_maze_seed2026",
+  "experiment_name": "short_dfs_LR",
   "map": {
     "source": "movingai",
     "category": "maze",
@@ -42,8 +42,8 @@ python -m tools.batch_experiment_manager --config configs/batches/example_batch.
     "agent_b_start": null
   },
   "algorithms": {
-    "agent_a": {"name": "dfs_shortest_backtracking", "handedness": "left", "initial_heading": "up"},
-    "agent_b": {"name": "dfs_shortest_backtracking", "handedness": "right", "initial_heading": "up"}
+    "agent_a": {"name": "short_dfs", "handedness": "left", "initial_heading": "up"},
+    "agent_b": {"name": "short_dfs", "handedness": "right", "initial_heading": "up"}
   },
   "simulation": {"max_steps": "2n", "algorithm_seed": 2026},
   "visualization": {"mode": "headless", "interval_ms": 180},
@@ -78,24 +78,23 @@ python -m tools.batch_experiment_manager --config configs/batches/example_batch.
 
 ### 2.3 `algorithms`
 
-A、B 分别实例化，不能共用同一个策略对象。当前配置入口支持：
+A、B 分别实例化，不能共用同一个策略对象。新配置统一使用以下短名称：
 
 | `name` | 算法 | 参数 |
 |---|---|---|
-| `dfs`、`dfs_left`、`dfs_right` | 左/右优先 DFS | `handedness`、`initial_heading` |
-| `bfs`、`bfs_left`、`bfs_right` | 左/右优先 BFS | `handedness`、`initial_heading` |
-| `greedy_frontier` | 贪心前沿搜索 | `handedness`、`initial_heading` |
-| `dfs_shortest_backtracking` | 方案 C 最短回溯左右优先 DFS | `handedness`、`initial_heading` |
-| `dfs_shortest`、`dfs_shortest_left`、`dfs_shortest_right` | 最短回溯 DFS 别名 | 可从别名推断左右优先级 |
-| `random_walk` | 随机游走 | 无 |
-| `scripted_demo` | 固定动作测试策略 | 必填 `action` |
-| `god_bfs`、`god` | 全知最优汇合基准 | A、B 必须同时使用 |
+| `dfs` | 原始左右优先 DFS | `handedness`、`initial_heading` |
+| `bfs` | 左右优先 BFS | 同上 |
+| `greedy` | 贪心前沿搜索 | 同上 |
+| `short_dfs` | 方案 C 最短回溯 DFS | 同上 |
+| `cut_dfs` | 最短回溯 DFS + 严格封闭区域剪枝 | 同上 |
+| `god` | 全知最优汇合基准 | A、B 必须同时使用 |
+| `random` | 随机游走 | 无 |
+| `demo` | 固定动作测试策略 | 必填 `action` |
+| `wait` | 原地等待 | 无 |
 
-`handedness`：`left` 或 `right`。`initial_heading`：`up`、`right`、`down` 或 `left`。
+`handedness` 为 `left/right`；`initial_heading` 为 `up/right/down/left`。旧的长名称仍可读取，但新配置、metadata 和批量汇总统一写入短名称。结果目录方向后缀使用大写 `L/R`，例如 `dfs_L__dfs_R`。
 
-DFS 的相对新分支顺序为左优先 L-F-R、右优先 R-F-L；回退方向按算法定义处理。`greedy_frontier` 选择最近可达的已知前沿点。`dfs_shortest_backtracking` 优先通过已知地图最短路径返回 DFS 栈内仍有待探索分支的节点；如果栈内没有待探索分支，再导航到最近可达的全局前沿点。两种新算法均只使用各自的私有已知地图。
-
-`scripted_demo` 的 `action` 可填 `up`、`right`、`down`、`left` 或 `wait`，主要用于流程测试。`god_bfs` 读取完整地图并集中规划，属于全知 oracle 上界，不满足未知环境无通信约束；不得与普通策略混用；A/B 都必须配置为 `god` 或 `god_bfs`。
+`short_dfs` 优先通过已知地图最短路径返回 DFS 栈内待探索分支；栈内无待探索分支时再选择最近可达前沿点。`cut_dfs` 在此基础上，将已知物理障碍与自身活动轨迹作为虚拟边界，洪水填充识别被严格封闭的内部区域并剪枝；闭环轨迹边界保留可通行。`god` 读取完整地图，属于全知 oracle 上界，不满足未知环境无通信约束。
 
 ### 2.4 `simulation`
 
@@ -136,7 +135,7 @@ GIF 导出不属于当前运行入口支持的可视化模式。
 
 ```json
 {
-  "batch_name": "dfs_shortest_9maps_10seeds",
+  "batch_name": "short_dfs_9maps_10seeds",
   "base_config": "configs/experiments/default_experiment.json",
   "summary_root_dir": "results/batch_summaries",
   "maps": [
@@ -145,8 +144,8 @@ GIF 导出不属于当前运行入口支持的可视化模式。
   "algorithm_pairs": [
     {
       "name": "shortest_dfs_left_vs_right",
-      "agent_a": {"name": "dfs_shortest_backtracking", "handedness": "left", "initial_heading": "up"},
-      "agent_b": {"name": "dfs_shortest_backtracking", "handedness": "right", "initial_heading": "up"}
+      "agent_a": {"name": "short_dfs", "handedness": "left", "initial_heading": "up"},
+      "agent_b": {"name": "short_dfs", "handedness": "right", "initial_heading": "up"}
     }
   ],
   "seeds": [
@@ -186,7 +185,7 @@ results/experiments/
 1. 固定地图内容、A/B 初始位置、`max_steps` 和场景约束。
 2. 使用多组 `start_seed`；涉及随机策略时同时记录 `algorithm_seed`。
 3. 每组对照只改变算法或明确指定的算法参数。
-4. 将 `god_bfs` 单独作为全知上界，不与未知环境策略混为同一信息条件。
+4. 将 `god` 单独作为全知上界，不与未知环境策略混为同一信息条件。
 5. 保留每次运行的配置快照和地图快照，不要手工覆盖结果目录。
 
 ## 6. 运行前检查

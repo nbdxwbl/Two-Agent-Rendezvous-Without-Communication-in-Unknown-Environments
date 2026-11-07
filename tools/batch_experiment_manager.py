@@ -21,6 +21,8 @@ import sys
 import tempfile
 from typing import Any
 
+from algorithms.names import algorithm_result_label
+
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SUMMARY_ROOT = PROJECT_ROOT / "results" / "batch_summaries"
 
@@ -29,7 +31,9 @@ SUMMARY_FIELDS = [
     "run_id", "map_source", "map_category", "map_name", "map_fingerprint", "map_width", "map_height",
     "map_free_cells", "map_effective_blocked_ratio", "agent_a_algorithm",
     "agent_a_handedness", "agent_a_heading", "agent_b_algorithm",
-    "agent_b_handedness", "agent_b_heading", "start_seed", "algorithm_seed",
+    "agent_b_handedness", "agent_b_heading", "agent_a_pruned_cell_count",
+    "agent_b_pruned_cell_count", "agent_a_prune_events", "agent_b_prune_events",
+    "start_seed", "algorithm_seed",
     "agent_a_start", "agent_b_start", "initial_distance", "common_component_size_n",
     "two_n_steps", "max_steps", "steps", "steps_over_2n", "steps_over_2n_percent",
     "status", "success", "final_distance", "elapsed_seconds", "started_at", "finished_at",
@@ -189,12 +193,20 @@ def row_from_result(index: int, config: dict[str, Any], run_dir: Path | None, er
         "map_height": metadata.get("map_height", map_cfg.get("height", "")),
         "map_free_cells": metadata.get("map_free_cells", ""),
         "map_effective_blocked_ratio": (1 - metadata.get("map_free_cells", 0) / (metadata.get("map_width", 0) * metadata.get("map_height", 0))) if metadata.get("map_width") and metadata.get("map_height") else "",
-        "agent_a_algorithm": algo_a.get("name", ""),
+        "agent_a_algorithm": algorithm_result_label(
+            metadata.get("algorithm_a") or algo_a.get("name", ""), algo_a.get("handedness")
+        ),
         "agent_a_handedness": algo_a.get("handedness", ""),
         "agent_a_heading": algo_a.get("initial_heading", ""),
-        "agent_b_algorithm": algo_b.get("name", ""),
+        "agent_b_algorithm": algorithm_result_label(
+            metadata.get("algorithm_b") or algo_b.get("name", ""), algo_b.get("handedness")
+        ),
         "agent_b_handedness": algo_b.get("handedness", ""),
         "agent_b_heading": algo_b.get("initial_heading", ""),
+        "agent_a_pruned_cell_count": (metadata.get("algorithm_a_runtime_config", {}) or metadata.get("algorithm_a_config", {}) or {}).get("pruned_cell_count", 0),
+        "agent_b_pruned_cell_count": (metadata.get("algorithm_b_runtime_config", {}) or metadata.get("algorithm_b_config", {}) or {}).get("pruned_cell_count", 0),
+        "agent_a_prune_events": (metadata.get("algorithm_a_runtime_config", {}) or metadata.get("algorithm_a_config", {}) or {}).get("prune_events", 0),
+        "agent_b_prune_events": (metadata.get("algorithm_b_runtime_config", {}) or metadata.get("algorithm_b_config", {}) or {}).get("prune_events", 0),
         "start_seed": scenario_cfg.get("start_seed", ""),
         "algorithm_seed": _get_nested(config, "simulation", "algorithm_seed", default=""),
         "agent_a_start": json.dumps(metadata.get("agent_a_start", ""), ensure_ascii=False),

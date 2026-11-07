@@ -61,12 +61,14 @@ Policy A selects action      Policy B selects action
 
 - `algorithms/dfs.py`: original left/right-priority online DFS with a parent stack.
 - `algorithms/bfs.py`: left/right-priority online BFS with known-map shortest-path navigation.
-- `algorithms/greedy_frontier.py`: nearest reachable known-frontier navigation; no DFS stack.
-- `algorithms/shortest_backtracking_dfs.py`: Scheme-C DFS. It first shortest-path navigates to a pending ancestor branch, then falls back to the nearest reachable global frontier when the active stack has no pending branch.
-- `algorithms/random_walk.py`: random selection among known-free neighbors.
-- `algorithms/god_bfs.py`: centralized full-map oracle; this is an upper-bound reference, not a private-map policy.
+- `algorithms/greedy_frontier.py` (`greedy`): nearest reachable known-frontier navigation; no DFS stack.
+- `algorithms/shortest_backtracking_dfs.py` (`short_dfs`): Scheme-C shortest-path return to a pending ancestor, then nearest-frontier fallback.
+- `algorithms/cut_dfs.py` (`cut_dfs`): `short_dfs` plus strict flood-fill pruning of components enclosed by known obstacles and the agent's own trajectory.
+- `algorithms/random_walk.py` (`random`): random selection among known-free neighbors.
+- `algorithms/wait.py` (`wait`): stationary baseline.
+- `algorithms/god_bfs.py` (`god`): centralized full-map oracle; this is an upper-bound reference, not a private-map policy.
 
-All normal exploration policies receive only their own `AgentObservation`. The simulator creates two separate policy instances and collects both actions before either agent moves.
+All normal exploration policies receive only their own `AgentObservation`. The simulator creates two separate policy instances and collects both actions before either agent moves. Left/right result labels use uppercase suffixes such as `dfs_L__dfs_R`.
 
 ## 4. Observation isolation and snapshot performance
 
@@ -98,7 +100,7 @@ The greedy frontier policy chooses the nearest reachable known frontier. The Sch
 6. Evaluate rendezvous and termination.
 7. Stream the resulting `StepRecord` to the recorder.
 
-No policy receives the peer's position, peer memory, or the ground-truth map.
+No policy receives the peer's position, peer memory, or the ground-truth map. Diagonal rendezvous is checked by the simulator only when both orthogonal side cells are traversable; this terminal check is not included in policy observations.
 
 ## 7. Result persistence
 

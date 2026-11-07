@@ -30,7 +30,7 @@ class ShortestBacktrackingDFS(DepthFirstExplorationPolicy):
     other-agent position, or ground-truth information is used.
     """
 
-    name = "dfs_shortest_backtracking"
+    name = "short_dfs"
     VERSION = "1.0"
 
     def __init__(

@@ -148,6 +148,7 @@ class SimulationRecorder:
         self,
         summary: SimulationSummary,
         records=None,
+        metadata_updates: dict[str, Any] | None = None,
     ) -> Path:
         """Finalize metadata; ``records`` remains accepted for API compatibility."""
         if not self._started or self.run_directory is None:
@@ -168,6 +169,8 @@ class SimulationRecorder:
         )
         try:
             self._close_handles()
+            if metadata_updates:
+                self.run_manager.update_metadata(self.run_directory, metadata_updates)
             self.run_manager.finalize_run(
                 self.run_directory,
                 {**summary_data, "steps_written": self._steps_written},

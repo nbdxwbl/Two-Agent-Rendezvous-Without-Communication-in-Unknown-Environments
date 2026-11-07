@@ -350,3 +350,50 @@ def test_streaming_mode_can_disable_duplicate_in_memory_history(tmp_path):
     lines = (recorder.run_directory / "steps.jsonl").read_text(encoding="utf-8").splitlines()
     assert len(lines) == summary.steps + 1
     assert (recorder.run_directory / "trajectory.csv").is_file()
+
+
+def test_clear_diagonal_agents_are_successful_at_initialization():
+    simulator = Simulator(
+        generate_empty_map(3, 3),
+        (0, 0),
+        (1, 1),
+        FixedPolicy(Action.WAIT),
+        FixedPolicy(Action.WAIT),
+        max_steps=5,
+    )
+    summary = simulator.run()
+    assert summary.status is SimulationStatus.SUCCESS_DIAGONAL
+    assert summary.success is True
+    assert summary.steps == 0
+    assert simulator.step_records[0].event == "initial_diagonal_rendezvous"
+
+
+def test_diagonal_rendezvous_is_blocked_if_either_side_cell_is_a_wall():
+    grid = generate_empty_map(3, 3).grid
+    grid[0, 1] = 1  # Side cell (1, 0) blocks the diagonal from (0, 0) to (1, 1).
+    simulator = Simulator(
+        GridMap(grid),
+        (0, 0),
+        (1, 1),
+        FixedPolicy(Action.WAIT),
+        FixedPolicy(Action.WAIT),
+        max_steps=1,
+    )
+    summary = simulator.run()
+    assert summary.status is SimulationStatus.TIMEOUT
+    assert summary.success is False
+
+
+def test_agents_can_rendezvous_diagonally_after_a_joint_step():
+    simulator = Simulator(
+        generate_empty_map(3, 2),
+        (0, 0),
+        (2, 1),
+        FixedPolicy(Action.RIGHT),
+        FixedPolicy(Action.WAIT),
+        max_steps=3,
+    )
+    summary = simulator.run()
+    assert summary.status is SimulationStatus.SUCCESS_DIAGONAL
+    assert summary.steps == 1
+    assert simulator.step_records[-1].event == "diagonal_rendezvous"

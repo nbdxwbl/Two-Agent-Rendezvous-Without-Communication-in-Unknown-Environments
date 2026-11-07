@@ -1,61 +1,41 @@
-# Dual-Agent Unknown-Environment Rendezvous Simulation
+# Dual-Agent Rendezvous in Unknown Environments
 
-A synchronous grid-world simulator for two agents exploring independently and attempting to rendezvous. Each agent receives only its own five-cell local observation and private map. Agents do not communicate or access the peer's state.
+A grid-based simulator for two agents that must rendezvous using independent local observations and no communication.
 
-## Model
+## Algorithms
 
-- Four-neighbor movement; one joint action per simulation step.
-- Local observation: current cell plus its four orthogonal neighbors.
-- Unknown cells cannot be entered until observed as free.
-- Rendezvous succeeds in the same cell or in orthogonally adjacent cells.
-
-## Policies
-
-| Config name | Policy | Summary |
+| Config name | Policy | Direction |
 |---|---|---|
-| `dfs` | Left/right-priority DFS | Explicit DFS stack; L-F-R or R-F-L branch order and parent-edge backtracking |
-| `bfs` | Left/right-priority BFS | FIFO exploration with shortest navigation over the private known map |
-| `greedy_frontier` | Greedy frontier search | Navigate to the nearest reachable known frontier |
-| `dfs_shortest_backtracking` | Shortest-backtracking DFS | Preserve DFS order; shortest-path return to pending stack branches, then nearest-frontier fallback |
-| `random_walk` | Random walk | Randomly choose among known-free neighbors |
-| `god_bfs` | Full-map oracle | Centralized full-map upper bound; not an unknown-environment/no-communication policy |
-| `scripted_demo` | Fixed-action test policy | Pipeline testing only |
+| `dfs` | Original left/right-priority DFS | `handedness` |
+| `bfs` | Left/right-priority BFS | `handedness` |
+| `greedy` | Greedy frontier search | `handedness` |
+| `short_dfs` | Scheme-C shortest-backtracking DFS | `handedness` |
+| `cut_dfs` | Shortest-backtracking DFS with strict enclosed-region pruning | `handedness` |
+| `god` | Full-information centralized BFS oracle | Both agents must use it |
+| `random` | Random walk | — |
+| `demo` | Fixed-action test policy | `action` required |
+| `wait` | Stationary policy | — |
 
-DFS/BFS and both frontier policies accept `handedness` (`left`/`right`) and `initial_heading` (`up`/`right`/`down`/`left`). Shortest-backtracking DFS also accepts `dfs_shortest`, `dfs_shortest_left`, and `dfs_shortest_right` aliases.
+Left/right result labels use uppercase suffixes, e.g. `dfs_L__dfs_R`.
 
 ## Run
 
 ```bash
-pip install -r requirements.txt
 python -m examples.run_experiment --config configs/experiments/dfs_dual_left_right.json
-```
-
-The `maps/` package and map datasets are intentionally not included in this source archive. Restore the project's original `maps/` directory at the repository root before loading benchmark maps, generating maps, or running the full test suite.
-
-New policy examples:
-
-```bash
-python -m examples.run_experiment --config configs/experiments/greedy_frontier_dual_left_right.json
 python -m examples.run_experiment --config configs/experiments/dfs_shortest_backtracking_dual_left_right.json
-```
-
-Batch runs:
-
-```bash
-python -m tools.batch_experiment_manager --config configs/batches/example_batch.json --list-only
+python -m examples.run_experiment --config configs/experiments/cut_dfs_dual_left_right.json
 python -m tools.batch_experiment_manager --config configs/batches/example_batch.json
 ```
 
-## Project layout
+Single-run profiles are in `configs/experiments/`; batch profiles are in `configs/batches/`. Restore the separately stored `maps/` package and benchmark maps before running map-backed profiles.
 
-- `algorithms/`: policy implementations and shared search helpers.
-- `simulation/`: private observations, agents, synchronous transitions, rendezvous checks and recording.
-- `experiments/`: experiment configuration, scenarios and run indexing.
-- `configs/`: single-run profiles, batch profiles and reusable scenarios.
-- `maps/`: external map package and datasets; not bundled here.
-- `tests/`: unit and regression tests.
-- `docs/`: model, architecture, algorithm and maintenance notes.
+## Model
 
-Runs are stored under `results/experiments/<algorithm-pair>/<map-id>/<experiment-name>/<run-id>/`. Each run keeps its config and map snapshots, `steps.jsonl`, `trajectory.csv`, `summary.json`, and metadata. Existing runs are not overwritten.
+- Policies receive only their own five-cell cross observation and private history.
+- Movement is four-neighbor. Rendezvous includes same-cell, orthogonal-neighbor, and unoccluded diagonal pairs; both orthogonal side cells must be traversable for diagonal success.
+- `cut_dfs` treats known obstacles and the agent's own trajectory as virtual barriers. Enclosed components are strictly pruned; the trajectory boundary remains traversable.
+- `god` reads the complete map and is an oracle upper bound, not a no-communication policy.
 
-See `README_CN.md` for the Chinese guide, `configs/README_CONFIG_CN.md` for configuration, and `docs/redundancy_audit.md` before removing project files.
+## Results
+
+`results/experiments/<algorithm_pair>/<map>/<experiment>/<run_id>/` stores each run independently. Batch CSV summaries are written to `results/batch_summaries/`.

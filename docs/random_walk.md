@@ -12,7 +12,7 @@ Configuration:
 
 ```json
 "algorithms": {
-  "agent_a": {"name": "random_walk"},
-  "agent_b": {"name": "random_walk"}
+  "agent_a": {"name": "random"},
+  "agent_b": {"name": "random"}
 }
 ```

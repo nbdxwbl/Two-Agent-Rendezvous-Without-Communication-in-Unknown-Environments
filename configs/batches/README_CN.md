@@ -33,7 +33,7 @@ python -m tools.batch_experiment_manager --config configs/batches/example_batch.
 python -m tools.batch_experiment_manager --config configs/batches/example_batch.json
 ```
 
-每次批量运行只生成一份 CSV，默认位于 `results/batch_summaries/`。该 CSV 在批次开始时创建，每完成一组实验追加一行；批次结束后在同一文件内更新最终状态和结束时间。每个单次实验仍按原有规则保存在 `results/experiments/`。
+算法名使用短标识（dfs/bfs/greedy/short_dfs/cut_dfs/god/random/demo/wait），左右方向在结果目录中写为大写 L/R。每次批量运行只生成一份 CSV，默认位于 `results/batch_summaries/`。该 CSV 在批次开始时创建，每完成一组实验追加一行；批次结束后在同一文件内更新最终状态和结束时间。每个单次实验仍按原有规则保存在 `results/experiments/`。
 
 ## 自定义示例
 

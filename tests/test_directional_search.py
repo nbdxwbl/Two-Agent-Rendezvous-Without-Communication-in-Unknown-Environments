@@ -286,3 +286,13 @@ def test_reverse_distance_field_preserves_forward_bfs_tie_breaking():
                     assert known_map_shortest_path(
                         observation, start, goal, heading, handedness
                     ) == reference_path(start, goal, heading, handedness)
+
+
+def test_cut_dfs_can_execute_through_the_standard_single_agent_loop():
+    from algorithms.cut_dfs import CutDFS
+    grid_map = generate_empty_map(4, 4)
+    agent, policy = _run_single_agent(CutDFS("left", "up"), grid_map, (1, 1), max_steps=500)
+    assert policy.is_complete
+    assert policy._pruned_cells == {(1, 2), (2, 1), (2, 2)}
+    assert agent.visited_cells.isdisjoint(policy._pruned_cells)
+    assert agent.visited_cells | policy._pruned_cells == set(grid_map.free_positions())

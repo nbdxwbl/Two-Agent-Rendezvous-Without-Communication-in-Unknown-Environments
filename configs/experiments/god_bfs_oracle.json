@@ -1,5 +1,5 @@
 {
-  "experiment_name": "god_bfs_oracle_upper_bound",
+  "experiment_name": "god_oracle",
   "map": {
     "source": "movingai",
     "map_name": "maze_corridor1_32.map",
@@ -15,10 +15,10 @@
   },
   "algorithms": {
     "agent_a": {
-      "name": "god_bfs"
+      "name": "god"
     },
     "agent_b": {
-      "name": "god_bfs"
+      "name": "god"
     }
   },
   "simulation": {

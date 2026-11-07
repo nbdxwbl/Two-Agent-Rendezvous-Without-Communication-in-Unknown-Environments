@@ -38,6 +38,7 @@ class SimulationStatus(str, Enum):
     RUNNING = "running"
     SUCCESS_SAME_CELL = "success_same_cell"
     SUCCESS_ADJACENT = "success_adjacent"
+    SUCCESS_DIAGONAL = "success_diagonal"
     UNREACHABLE = "unreachable"
     TIMEOUT = "timeout"
 
@@ -50,6 +51,7 @@ class SimulationStatus(str, Enum):
         return self in {
             SimulationStatus.SUCCESS_SAME_CELL,
             SimulationStatus.SUCCESS_ADJACENT,
+            SimulationStatus.SUCCESS_DIAGONAL,
         }
 
 

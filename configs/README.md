@@ -1,17 +1,9 @@
-# Configuration files
+# Experiment configurations
 
-- `experiments/`: validated single-run JSON profiles. See `experiments/README.md`.
-- `batches/`: map × algorithm-pair × seed experiment plans. See `batches/README_CN.md`.
-- `scenarios/`: reusable map fingerprints and A/B start positions maintained by `ScenarioManager`.
+- `experiments/`: single-run JSON profiles.
+- `batches/`: map × policy-pair × seed batch profiles.
+- `scenarios/`: reusable map fingerprints and A/B start positions.
 
-Run a single profile from the project root:
+Use the short policy names documented in `README_CONFIG_CN.md`: `dfs`, `bfs`, `greedy`, `short_dfs`, `cut_dfs`, `god`, `random`, `demo`, `wait`. Left/right result labels use uppercase `_L` / `_R` suffixes.
 
-```bash
-python -m examples.run_experiment --config configs/experiments/default_experiment.json
-```
-
-Run a batch:
-
-```bash
-python -m tools.batch_experiment_manager --config configs/batches/example_batch.json
-```
+Run a single profile with `python -m examples.run_experiment --config <profile>` or a batch with `python -m tools.batch_experiment_manager --config <batch>`.

@@ -49,7 +49,7 @@ For every time step:
 - `WAIT` leaves the agent in place and is recorded separately from a blocked action.
 - Agents do not treat the other agent as a terrain obstacle. The simulator does not perform turn-based collision avoidance.
 - If both agents legally move to the same free target cell, they occupy the same cell and rendezvous succeeds.
-- After the joint transition, the final positions are checked. If one agent moves into a cell vacated by the other, the normal same-cell/adjacency test is applied to the resulting positions.
+- After the joint transition, the final positions are checked. If one agent moves into a cell vacated by the other, the same-cell, orthogonal-adjacency, or unoccluded-diagonal rendezvous test is applied to the resulting positions.
 
 ## 5. Rendezvous and termination
 
@@ -59,8 +59,9 @@ Manhattan distance is used:
 
 - `d = 0`: `SUCCESS_SAME_CELL`.
 - `d = 1`: `SUCCESS_ADJACENT`.
-- `d > 1`: not yet rendezvoused.
-- Initial same-cell or adjacent configurations succeed at step 0.
+- `|dx| = |dy| = 1`: `SUCCESS_DIAGONAL` only when both orthogonal side cells are traversable; a wall in either side cell blocks diagonal rendezvous.
+- Other position pairs are not rendezvoused.
+- Initial valid same-cell, orthogonal, or unoccluded diagonal configurations succeed at step 0.
 - Static reachability is checked using four-neighbor connectivity. If the two valid start cells are in different connected components, the run terminates immediately as `UNREACHABLE`.
 - `max_steps` is a per-run, non-negative integer configuration. If the limit is reached without rendezvous, the run terminates as `TIMEOUT`.
 - Terminal priority is rendezvous, then static unreachability, then timeout.
@@ -77,7 +78,7 @@ Manhattan distance is used:
 
 ## 7. Explicit implementation boundaries
 
-- The simulation core exposes a common strategy interface. Random Walk, BFS, and DFS are implemented. Frontier Exploration remains unimplemented and is not represented by a placeholder module.
+- The simulation core exposes a common strategy interface. Implemented policies are original DFS, BFS, greedy frontier, Scheme-C shortest-backtracking DFS, strict cut DFS, Random Walk, fixed-action demo, stationary wait, and the full-information GOD oracle.
 - The current simulator uses endpoint-based discrete rendezvous checks after each joint time step; it does not model continuous motion between cells.
 - The current environment is static; moving obstacles and dynamic terrain are outside Version 1.0.
 
@@ -102,3 +103,9 @@ rendezvous guarantee for BFS, DFS, Random Walk, or arbitrary connected
 mazes. One simulation step is one synchronous round in which both agents
 may each attempt one edge movement; therefore the cap counts rounds, not
 the sum of individual-agent moves.
+
+## Rendezvous model update (V1.3)
+
+Diagonal endpoint rendezvous is accepted only when both orthogonal side cells between the two agents are traversable. This is a strict no-corner-cutting rule. Diagonal cells are still not part of the five-cell local observation; the simulator performs the global terminal check without exposing the peer position or the check result to either policy.
+
+`cut_dfs` maintains a private pruned-coordinate set. It treats the agent's own trajectory and known physical obstacles/boundaries as virtual barriers, flood-fills from the outside of the known bounding box, and permanently prunes enclosed components that touch the trajectory boundary. The trajectory boundary remains traversable. The true map and the other agent's private map are unchanged.

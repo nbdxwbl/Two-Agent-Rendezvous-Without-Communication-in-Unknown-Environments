@@ -1,45 +1,144 @@
 {
-  "batch_name": "baseline_dual_god_9maps_7seeds",
+  "batch_name": "dfs_L_vs_dfs_L_9maps_10seeds",
   "base_config": "configs/experiments/default_experiment.json",
   "summary_root_dir": "results/batch_summaries",
-
   "maps": [
-    {"name": "maze_corridor1_32", "map": {"source": "movingai", "category": "maze", "map_name": "maze_corridor1_32.map"}},
-    {"name": "maze_corridor2_48", "map": {"source": "movingai", "category": "maze", "map_name": "maze_corridor2_48.map"}},
-    {"name": "maze_corridor4_64", "map": {"source": "movingai", "category": "maze", "map_name": "maze_corridor4_64.map"}},
-    {"name": "random_low_32", "map": {"source": "movingai", "category": "random", "map_name": "random_low_32.map"}},
-    {"name": "random_medium_48", "map": {"source": "movingai", "category": "random", "map_name": "random_medium_48.map"}},
-    {"name": "random_high_64", "map": {"source": "movingai", "category": "random", "map_name": "random_high_64.map"}},
-    {"name": "rooms_8_32", "map": {"source": "movingai", "category": "rooms", "map_name": "rooms_8_32.map"}},
-    {"name": "rooms_16_48", "map": {"source": "movingai", "category": "rooms", "map_name": "rooms_16_48.map"}},
-    {"name": "rooms_32_64", "map": {"source": "movingai", "category": "rooms", "map_name": "rooms_32_64.map"}}
-  ],
-
-  "algorithm_pairs": [
     {
-      "name": "emm",
-      "agent_a": {
-        "name": "dfs", "handedness": "left", "initial_heading": "up"
-      },
-      "agent_b": {
-        "name":"dfs", "handedness": "right", "initial_heading": "up"
+      "name": "maze_corridor1_32",
+      "map": {
+        "source": "movingai",
+        "category": "maze",
+        "map_name": "maze_corridor1_32.map"
+      }
+    },
+    {
+      "name": "maze_corridor2_48",
+      "map": {
+        "source": "movingai",
+        "category": "maze",
+        "map_name": "maze_corridor2_48.map"
+      }
+    },
+    {
+      "name": "maze_corridor4_64",
+      "map": {
+        "source": "movingai",
+        "category": "maze",
+        "map_name": "maze_corridor4_64.map"
+      }
+    },
+    {
+      "name": "random_low_32",
+      "map": {
+        "source": "movingai",
+        "category": "random",
+        "map_name": "random_low_32.map"
+      }
+    },
+    {
+      "name": "random_medium_48",
+      "map": {
+        "source": "movingai",
+        "category": "random",
+        "map_name": "random_medium_48.map"
+      }
+    },
+    {
+      "name": "random_high_64",
+      "map": {
+        "source": "movingai",
+        "category": "random",
+        "map_name": "random_high_64.map"
+      }
+    },
+    {
+      "name": "rooms_8_32",
+      "map": {
+        "source": "movingai",
+        "category": "rooms",
+        "map_name": "rooms_8_32.map"
+      }
+    },
+    {
+      "name": "rooms_16_48",
+      "map": {
+        "source": "movingai",
+        "category": "rooms",
+        "map_name": "rooms_16_48.map"
+      }
+    },
+    {
+      "name": "rooms_32_64",
+      "map": {
+        "source": "movingai",
+        "category": "rooms",
+        "map_name": "rooms_32_64.map"
       }
     }
   ],
-
-  "seeds": [
-    {"name": "seed2026", "start_seed": 2026, "algorithm_seed": 2026},
-    {"name": "seed2027", "start_seed": 2027, "algorithm_seed": 2027},
-    {"name": "seed2028", "start_seed": 2028, "algorithm_seed": 2028},
-    {"name": "seed2029", "start_seed": 2029, "algorithm_seed": 2029},
-    {"name": "seed2030", "start_seed": 2030, "algorithm_seed": 2030},
-    {"name": "seed2031", "start_seed": 2031, "algorithm_seed": 2031},
-    {"name": "seed2032", "start_seed": 2032, "algorithm_seed": 2032},
-    {"name": "seed2033", "start_seed": 2033, "algorithm_seed": 2033},
-    {"name": "seed2034", "start_seed": 2034, "algorithm_seed": 2034},
-    {"name": "seed2035", "start_seed": 2035, "algorithm_seed": 2035}
+  "algorithm_pairs": [
+    {
+      "name": "dfs_L_vs_dfs_L",
+      "agent_a": {
+        "name": "cut_dfs", "handedness": "right", "initial_heading": "up"
+      },
+      "agent_b": {
+        "name": "cut_dfs", "handedness": "left", "initial_heading": "up"
+      }
+    }
   ],
-
+  "seeds": [
+    {
+      "name": "seed2026",
+      "start_seed": 2026,
+      "algorithm_seed": 2026
+    },
+    {
+      "name": "seed2027",
+      "start_seed": 2027,
+      "algorithm_seed": 2027
+    },
+    {
+      "name": "seed2028",
+      "start_seed": 2028,
+      "algorithm_seed": 2028
+    },
+    {
+      "name": "seed2029",
+      "start_seed": 2029,
+      "algorithm_seed": 2029
+    },
+    {
+      "name": "seed2030",
+      "start_seed": 2030,
+      "algorithm_seed": 2030
+    },
+    {
+      "name": "seed2031",
+      "start_seed": 2031,
+      "algorithm_seed": 2031
+    },
+    {
+      "name": "seed2032",
+      "start_seed": 2032,
+      "algorithm_seed": 2032
+    },
+    {
+      "name": "seed2033",
+      "start_seed": 2033,
+      "algorithm_seed": 2033
+    },
+    {
+      "name": "seed2034",
+      "start_seed": 2034,
+      "algorithm_seed": 2034
+    },
+    {
+      "name": "seed2035",
+      "start_seed": 2035,
+      "algorithm_seed": 2035
+    }
+  ],
   "overrides": {
     "scenario": {
       "require_distinct_starts": true,

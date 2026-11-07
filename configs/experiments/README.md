@@ -1,23 +1,41 @@
-# Single-run experiment profiles
+# Single-run profiles
 
-Run a profile from the project root:
+Run from the project root:
 
 ```bash
 python -m examples.run_experiment --config configs/experiments/<profile>.json
 ```
 
-Each profile defines the map, reusable A/B scenario, two independent policies, step limit, visualization, recording interval, and result root. `map.source` supports `movingai`, `simple_test`, and `generated`. `simulation.max_steps` accepts `"2n"` or a non-negative integer; `algorithm_seed` is used for A and the next integer seed for B.
+Each profile defines a map, A/B start scenario, two policies, step limit, recording, visualization, and output root.
 
-Supported policies:
+## Policy names
 
-- `dfs` / `dfs_left` / `dfs_right`: left/right-priority DFS.
-- `bfs` / `bfs_left` / `bfs_right`: left/right-priority BFS.
-- `greedy_frontier`: nearest reachable known frontier.
-- `dfs_shortest_backtracking` (aliases: `dfs_shortest`, `dfs_shortest_left`, `dfs_shortest_right`): Scheme-C shortest-backtracking DFS.
-- `random_walk`: random known-free neighbor selection.
-- `scripted_demo`: fixed-action pipeline test.
-- `god_bfs`: full-map paired oracle; both agents must use it and it is not an unknown-environment policy.
+| `name` | Purpose | Parameters |
+|---|---|---|
+| `dfs` | Original left/right DFS | `handedness`, `initial_heading` |
+| `bfs` | Left/right BFS | `handedness`, `initial_heading` |
+| `greedy` | Nearest reachable known frontier | `handedness`, `initial_heading` |
+| `short_dfs` | Scheme-C shortest-backtracking DFS | `handedness`, `initial_heading` |
+| `cut_dfs` | `short_dfs` plus strict enclosed-region pruning | `handedness`, `initial_heading` |
+| `god` | Full-map paired oracle; both agents required | — |
+| `random` | Uniform random known-free neighbor | — |
+| `demo` | Fixed test action | `action` |
+| `wait` | Always wait | — |
 
-DFS/BFS/frontier policies accept `handedness` (`left` or `right`) and `initial_heading` (`up`, `right`, `down`, `left`). Keep map, scenario, step limit, and seeds fixed when comparing policies.
+`handedness` is `left` or `right`; `initial_heading` is `up`, `right`, `down`, or `left`. Legacy verbose names remain accepted but are normalized to the short names in new metadata and result directories.
 
-The `maps/` package and benchmark data are not included in this source archive. Restore them before running profiles.
+## Result labels
+
+Policies with `handedness` use uppercase suffixes: `dfs_L__dfs_R`, `cut_dfs_L__cut_dfs_R`. Other policies use their short name without a suffix.
+
+## Profiles
+
+- `dfs_dual_left_right.json`
+- `bfs_dual_left_right.json`
+- `greedy_frontier_dual_left_right.json`
+- `dfs_shortest_backtracking_dual_left_right.json`
+- `cut_dfs_dual_left_right.json`
+- `dfs_L_vs_wait.json`
+- `god_bfs_oracle.json`
+
+The archive does not include `maps/` or benchmark map data; restore them before running these profiles.

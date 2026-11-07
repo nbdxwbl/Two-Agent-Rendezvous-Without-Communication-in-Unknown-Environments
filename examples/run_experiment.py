@@ -18,6 +18,9 @@ from algorithms.bfs import BreadthFirstExplorationPolicy
 from algorithms.dfs import DepthFirstExplorationPolicy
 from algorithms.greedy_frontier import GreedyFrontierExplorationPolicy
 from algorithms.shortest_backtracking_dfs import ShortestBacktrackingDFS
+from algorithms.cut_dfs import CutDFS
+from algorithms.wait import WaitPolicy
+from algorithms.names import canonical_algorithm_name, handedness_from_alias
 from algorithms.random_walk import RandomWalkPolicy
 from algorithms.god_bfs import GodBFSAgentPolicy, GodBFSPlanner
 from experiments.experiment_config import ExperimentConfig
@@ -43,7 +46,7 @@ DEFAULT_CONFIG = PROJECT_ROOT / "configs" / "experiments" / "default_experiment.
 class ScriptedDemoPolicy:
     """Fixed-action policy used only for pipeline smoke tests."""
 
-    name = "scripted_demo"
+    name = "demo"
 
     def __init__(self, action: Action):
         self.action = action
@@ -146,62 +149,52 @@ def _load_map(config: ExperimentConfig):
 def _make_policy(
     spec: dict[str, Any], *, god_planner: GodBFSPlanner | None = None, agent_id: str | None = None
 ):
-    name = str(spec["name"]).strip().lower()
-    if name in {"god", "god_bfs"}:
+    raw_name = str(spec["name"]).strip().lower()
+    name = canonical_algorithm_name(raw_name)
+    handedness = spec.get("handedness") or handedness_from_alias(raw_name) or "left"
+
+    if name == "god":
         if god_planner is None or agent_id not in {"A", "B"}:
-            raise ValueError("god_bfs is a paired oracle: configure it for both agents.")
+            raise ValueError("god is a paired oracle: configure it for both agents.")
         return GodBFSAgentPolicy(god_planner, agent_id)
-    if name == "scripted_demo":
+    if name == "demo":
         try:
             action = Action(str(spec["action"]).lower())
         except (KeyError, ValueError) as exc:
-            raise ValueError(
-                "scripted_demo requires action: up/down/left/right/wait"
-            ) from exc
+            raise ValueError("demo requires action: up/down/left/right/wait") from exc
         return ScriptedDemoPolicy(action)
-    if name == "random_walk":
+    if name == "wait":
+        return WaitPolicy()
+    if name == "random":
         return RandomWalkPolicy()
-    if name == "greedy_frontier":
+    if name == "greedy":
         return GreedyFrontierExplorationPolicy(
-            handedness=str(spec.get("handedness", "left")),
+            handedness=str(handedness),
             initial_heading=str(spec.get("initial_heading", "up")),
         )
-    if name in {"bfs", "bfs_left", "bfs_right"}:
-        handedness = spec.get("handedness")
-        if handedness is None and name.endswith("_left"):
-            handedness = "left"
-        elif handedness is None and name.endswith("_right"):
-            handedness = "right"
+    if name == "bfs":
         return BreadthFirstExplorationPolicy(
-            handedness=str(handedness or "left"),
+            handedness=str(handedness),
             initial_heading=str(spec.get("initial_heading", "up")),
         )
-    if name in {"dfs", "dfs_left", "dfs_right"}:
-        handedness = spec.get("handedness")
-        if handedness is None and name.endswith("_left"):
-            handedness = "left"
-        elif handedness is None and name.endswith("_right"):
-            handedness = "right"
+    if name == "dfs":
         return DepthFirstExplorationPolicy(
-            handedness=str(handedness or "left"),
+            handedness=str(handedness),
             initial_heading=str(spec.get("initial_heading", "up")),
         )
-    if name in {
-        "dfs_shortest", "dfs_shortest_backtracking",
-        "dfs_shortest_left", "dfs_shortest_right",
-    }:
-        handedness = spec.get("handedness")
-        if handedness is None and name.endswith("_left"):
-            handedness = "left"
-        elif handedness is None and name.endswith("_right"):
-            handedness = "right"
+    if name == "short_dfs":
         return ShortestBacktrackingDFS(
-            handedness=str(handedness or "left"),
+            handedness=str(handedness),
+            initial_heading=str(spec.get("initial_heading", "up")),
+        )
+    if name == "cut_dfs":
+        return CutDFS(
+            handedness=str(handedness),
             initial_heading=str(spec.get("initial_heading", "up")),
         )
     raise ValueError(
-        f"Unsupported algorithm {name!r}. Available: scripted_demo, random_walk, "
-        "bfs, dfs, greedy_frontier, dfs_shortest_backtracking, god_bfs."
+        f"Unsupported algorithm {raw_name!r}. Available short names: "
+        "dfs, bfs, greedy, short_dfs, cut_dfs, god, random, demo, wait."
     )
 
 
@@ -331,15 +324,15 @@ def run_from_config(config_path: str | Path = DEFAULT_CONFIG) -> Path:
     )
 
     algorithms_cfg = config.section("algorithms")
-    name_a = str(algorithms_cfg["agent_a"].get("name", "")).strip().lower()
-    name_b = str(algorithms_cfg["agent_b"].get("name", "")).strip().lower()
-    god_names = {"god", "god_bfs"}
+    name_a = canonical_algorithm_name(str(algorithms_cfg["agent_a"].get("name", "")))
+    name_b = canonical_algorithm_name(str(algorithms_cfg["agent_b"].get("name", "")))
+    god_names = {"god"}
     god_planner = None
     if name_a in god_names or name_b in god_names:
         if name_a not in god_names or name_b not in god_names:
             raise ValueError(
                 "GOD BFS is a centralized paired oracle. Both agent_a and agent_b "
-                "must use name='god_bfs'; do not mix it with an exploration policy."
+                "must use name='god'; do not mix it with an exploration policy."
             )
         god_planner = GodBFSPlanner(
             grid_map, scenario.agent_a_start, scenario.agent_b_start
@@ -365,9 +358,18 @@ def run_from_config(config_path: str | Path = DEFAULT_CONFIG) -> Path:
     if not output_root.is_absolute():
         output_root = PROJECT_ROOT / output_root
     result_manager = SimulationRunManager(output_root)
+    config_snapshot = json.loads(json.dumps(config.data, ensure_ascii=False))
+    for agent_key in ("agent_a", "agent_b"):
+        spec = config_snapshot["algorithms"][agent_key]
+        raw_name = str(spec["name"]).strip().lower()
+        spec["name"] = canonical_algorithm_name(raw_name)
+        if "handedness" not in spec:
+            inferred = handedness_from_alias(raw_name)
+            if inferred is not None:
+                spec["handedness"] = inferred
     recorder = SimulationRecorder(
         result_manager,
-        config_snapshot=config.data,
+        config_snapshot=config_snapshot,
         flush_every_steps=int(recording_cfg.get("flush_every_steps", 256)),
     )
     simulator = Simulator.from_scenario(

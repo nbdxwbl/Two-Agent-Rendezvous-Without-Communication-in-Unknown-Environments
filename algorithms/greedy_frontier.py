@@ -23,7 +23,7 @@ class GreedyFrontierExplorationPolicy(BaseAlgorithm):
     order. The policy never receives the true map or the other agent's state.
     """
 
-    name = "greedy_frontier"
+    name = "greedy"
     VERSION = "1.0"
 
     def __init__(

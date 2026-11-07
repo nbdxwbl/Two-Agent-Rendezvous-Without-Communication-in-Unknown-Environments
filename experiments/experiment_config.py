@@ -7,14 +7,11 @@ import json
 from pathlib import Path
 from typing import Any
 
+from algorithms.names import canonical_algorithm_name, supported_algorithm_names
+
 
 _ALLOWED_MAP_SOURCES = {"generated", "simple_test", "movingai"}
-_ALLOWED_ALGORITHMS = {
-    "scripted_demo", "random_walk", "bfs", "bfs_left", "bfs_right",
-    "dfs", "dfs_left", "dfs_right", "greedy_frontier",
-    "dfs_shortest", "dfs_shortest_backtracking",
-    "dfs_shortest_left", "dfs_shortest_right", "god", "god_bfs",
-}
+_ALLOWED_ALGORITHMS = supported_algorithm_names()
 _ALLOWED_HEADINGS = {"up", "right", "down", "left"}
 
 
@@ -102,16 +99,19 @@ class ExperimentConfig:
             heading = str(spec.get("initial_heading", "up")).lower()
             if heading not in _ALLOWED_HEADINGS:
                 raise ValueError(f"algorithms.{agent}.initial_heading must be one of {sorted(_ALLOWED_HEADINGS)}.")
-            if name.startswith(("bfs", "dfs")) or name == "greedy_frontier":
+            canonical_name = canonical_algorithm_name(name)
+            if canonical_name in {"bfs", "dfs", "greedy", "short_dfs", "cut_dfs"}:
                 handedness = spec.get("handedness")
                 if handedness is not None and handedness not in {"left", "right"}:
                     raise ValueError(f"algorithms.{agent}.handedness must be 'left' or 'right'.")
+            if canonical_name == "demo" and str(spec.get("action", "")).lower() not in {"up", "right", "down", "left", "wait"}:
+                raise ValueError(f"algorithms.{agent}.action must be up, right, down, left, or wait for demo.")
 
-        god_a = str(algorithms["agent_a"]["name"]).lower() in {"god", "god_bfs"}
-        god_b = str(algorithms["agent_b"]["name"]).lower() in {"god", "god_bfs"}
+        god_a = canonical_algorithm_name(str(algorithms["agent_a"]["name"])) == "god"
+        god_b = canonical_algorithm_name(str(algorithms["agent_b"]["name"])) == "god"
         if god_a != god_b:
             raise ValueError(
-                "GOD BFS is a centralized paired oracle: both agents must use god_bfs, "
+                "GOD BFS is a centralized paired oracle: both agents must use god, "
                 "or neither agent may use it."
             )
 

@@ -32,7 +32,7 @@ class RandomWalkPolicy(BaseAlgorithm):
     separate deterministic seeds to A and B (base seed and base seed + 1).
     """
 
-    name = "random_walk"
+    name = "random"
     VERSION = "1.0"
 
     def __init__(self) -> None:

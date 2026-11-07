@@ -1,5 +1,5 @@
 {
-  "experiment_name": "dual_left_right_bfs_demo",
+  "experiment_name": "bfs_LR",
   "map": {
     "source": "generated",
     "name": "random_walk_demo_map",

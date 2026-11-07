@@ -1,5 +1,5 @@
 {
-  "experiment_name": "dual_left_right_dfs_shortest_backtracking",
+  "experiment_name": "short_dfs_LR",
   "map": {
     "source": "generated",
     "name": "random_walk_demo_map",
@@ -22,12 +22,12 @@
   },
   "algorithms": {
     "agent_a": {
-      "name": "dfs_shortest_backtracking",
+      "name": "short_dfs",
       "handedness": "left",
       "initial_heading": "up"
     },
     "agent_b": {
-      "name": "dfs_shortest_backtracking",
+      "name": "short_dfs",
       "handedness": "right",
       "initial_heading": "up"
     }

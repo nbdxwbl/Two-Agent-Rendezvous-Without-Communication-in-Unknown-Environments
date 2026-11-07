@@ -59,6 +59,22 @@ def test_god_bfs_rejects_disconnected_starts():
         GodBFSPlanner(grid, (0, 0), (2, 0))
 
 
+def test_god_bfs_accepts_clear_diagonal_rendezvous_at_step_zero():
+    grid = GridMap(np.zeros((2, 2), dtype=np.uint8))
+    planner = GodBFSPlanner(grid, (0, 0), (1, 1))
+    assert planner.plan.rendezvous_steps == 0
+    assert planner.plan.rendezvous_pair == ((0, 0), (1, 1))
+
+
+def test_god_bfs_rejects_diagonal_pair_when_a_side_cell_is_blocked():
+    raw = np.zeros((2, 2), dtype=np.uint8)
+    raw[0, 1] = 1
+    grid = GridMap(raw)
+    planner = GodBFSPlanner(grid, (0, 0), (1, 1))
+    # The initial diagonal is occluded; a later same/orthogonal rendezvous is required.
+    assert planner.plan.rendezvous_steps >= 1
+
+
 def test_god_bfs_requires_both_agents_in_config():
     valid = {
         "experiment_name": "god",
@@ -70,7 +86,7 @@ def test_god_bfs_requires_both_agents_in_config():
         },
         "simulation": {"max_steps": "2n"}
     }
-    with pytest.raises(ValueError, match="both agents must use god_bfs"):
+    with pytest.raises(ValueError, match="both agents must use god"):
         ExperimentConfig._validate(valid)
 
 
@@ -82,8 +98,14 @@ def _joint_state_bfs_optimum(grid: GridMap, start_a, start_b) -> int:
     seen = {(start_a, start_b)}
     while queue:
         a, b, depth = queue.popleft()
-        if abs(a[0] - b[0]) + abs(a[1] - b[1]) <= 1:
+        dx, dy = abs(a[0] - b[0]), abs(a[1] - b[1])
+        if dx + dy <= 1:
             return depth
+        if dx == 1 and dy == 1:
+            side_a = (b[0], a[1])
+            side_b = (a[0], b[1])
+            if grid.is_free(side_a) and grid.is_free(side_b):
+                return depth
         for da in moves:
             na = (a[0] + da[0], a[1] + da[1])
             if not grid.is_free(na):

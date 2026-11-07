@@ -31,6 +31,7 @@ DEFAULT_ROOT = PROJECT_ROOT / "results" / "experiments"
 TERMINAL_STATUSES = {
     "success_same_cell",
     "success_adjacent",
+    "success_diagonal",
     "unreachable",
     "timeout",
 }

@@ -1,10 +1,10 @@
 {
   "experiment_name": "dfs",
   "map": {
-  "source": "movingai",
-  "map_name": "maze_corridor1_32.map",
-  "category": "maze"
-},
+    "source": "movingai",
+    "map_name": "maze_corridor1_32.map",
+    "category": "maze"
+  },
   "scenario": {
     "start_seed": 2026,
     "require_distinct_starts": true,

@@ -13,7 +13,7 @@ from tools.batch_experiment_manager import expand_cases, load_json, row_from_res
 from tools.deduplicate_results import _summary_file_info, manage_batch_summaries
 
 
-def test_example_batch_expands_to_27_cases():
+def test_example_batch_expands_to_90_cases():
     batch = load_json(ROOT / 'configs' / 'batches' / 'example_batch.json')
     base = {
         'experiment_name': 'base',
@@ -31,9 +31,9 @@ def test_example_batch_expands_to_27_cases():
         'output': {'root_dir': 'results/experiments'}
     }
     cases = expand_cases(batch, base)
-    assert len(cases) == 27
+    assert len(cases) == 90
     assert cases[0]['map']['map_name'] == 'maze_corridor1_32.map'
-    assert cases[-1]['simulation']['algorithm_seed'] == 2028
+    assert cases[-1]['simulation']['algorithm_seed'] == 2035
     assert cases[0]['visualization']['mode'] == 'headless'
 
 
@@ -100,3 +100,35 @@ def test_summary_dedup_keeps_same_params_with_different_outcomes(tmp_path):
     _write_batch_csv(b, fingerprint='same', steps='11', run_id='r2', started='t2')
     manage_batch_summaries(tmp_path, apply=True, yes=True)
     assert len(list(tmp_path.glob('batch_*.csv'))) == 2
+
+
+def test_batch_summary_uses_short_algorithm_labels_and_cut_dfs_diagnostics(tmp_path):
+    from tools.batch_experiment_manager import row_from_result
+    run_dir = tmp_path / "run"
+    run_dir.mkdir()
+    (run_dir / "experiment_metadata.json").write_text(json.dumps({
+        "algorithm_a": "cut_dfs_L",
+        "algorithm_b": "short_dfs_R",
+        "algorithm_a_runtime_config": {"pruned_cell_count": 12, "prune_events": 2},
+        "algorithm_b_runtime_config": {},
+        "common_component_size_n": 20,
+        "algorithm_a_start": [0, 0],
+        "algorithm_b_start": [4, 4],
+    }), encoding="utf-8")
+    (run_dir / "summary.json").write_text(json.dumps({"steps": 8, "status": "success_diagonal", "success": True}), encoding="utf-8")
+    config = {
+        "experiment_name": "cut-test",
+        "map": {"source": "generated", "width": 5, "height": 5},
+        "scenario": {"start_seed": 1},
+        "algorithms": {
+            "agent_a": {"name": "cut_dfs", "handedness": "left"},
+            "agent_b": {"name": "short_dfs", "handedness": "right"},
+        },
+        "simulation": {"algorithm_seed": 1},
+    }
+    row, _ = row_from_result(1, config, run_dir, None)
+    assert row["agent_a_algorithm"] == "cut_dfs_L"
+    assert row["agent_b_algorithm"] == "short_dfs_R"
+    assert row["agent_a_pruned_cell_count"] == 12
+    assert row["agent_a_prune_events"] == 2
+    assert row["status"] == "success_diagonal"

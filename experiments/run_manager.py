@@ -19,8 +19,10 @@ import re
 import secrets
 from typing import Any, Iterator
 
+from algorithms.names import algorithm_result_label
 
-EXPERIMENT_SCHEMA_VERSION = 3
+
+EXPERIMENT_SCHEMA_VERSION = 4
 _INDEX_JSON_NAME = "experiment_index.json"
 _INDEX_CSV_NAME = "experiment_index.csv"
 _INDEX_FIELDS = [
@@ -99,10 +101,8 @@ def calculate_condition_fingerprint(conditions: dict[str, Any]) -> str:
 
 
 def _algorithm_label(name: Any, config: Any) -> str:
-    label = str(name or "unknown")
-    if isinstance(config, dict) and config.get("handedness"):
-        label = f"{label}_{config['handedness']}"
-    return _safe_component(label)
+    handedness = config.get("handedness") if isinstance(config, dict) else None
+    return _safe_component(algorithm_result_label(str(name or "unknown"), handedness))
 
 
 class SimulationRunManager:

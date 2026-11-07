@@ -280,3 +280,90 @@ def test_frontier_policies_explore_a_small_maze_without_unknown_moves():
 
     assert start in greedy_visited and start in shortest_visited
     assert len(shortest_visited) == len(free_cells)
+
+
+def test_cut_dfs_prunes_an_unknown_component_enclosed_by_own_trajectory():
+    from algorithms.cut_dfs import CutDFS, _PrunedObservationView
+    from simulation.records import CellState, LocalObservation, ObservationCell, AgentObservation
+
+    ring = (
+        (0, 0), (1, 0), (2, 0),
+        (2, 1), (2, 2), (1, 2),
+        (0, 2), (0, 1), (0, 0),
+    )
+    known = tuple(ObservationCell(position, CellState.FREE) for position in set(ring[:-1]))
+    local = LocalObservation("A", 8, (0, 0), tuple())
+    observation = AgentObservation(
+        agent_id="A",
+        step=8,
+        position=(0, 0),
+        known_cells=known,
+        visited_cells=set(ring[:-1]),
+        visit_counts=tuple(),
+        trajectory=ring,
+        latest_observation=local,
+        known_map_version=len(known),
+    )
+    policy = CutDFS("left", "up")
+    policy._update_pruning(observation)
+
+    assert (1, 1) in policy._pruned_cells
+    view = _PrunedObservationView(observation, policy._pruned_cells)
+    assert view.known_state((1, 1)) is CellState.OBSTACLE
+    assert view.known_state((0, 0)) is CellState.FREE
+    assert policy.get_config()["pruned_cell_count"] == 1
+    assert policy.get_config()["prune_events"] == 1
+    assert (0, 0) not in policy._pruned_cells  # The trajectory boundary remains usable.
+
+
+def test_cut_dfs_does_not_prune_an_open_trajectory():
+    from algorithms.cut_dfs import CutDFS
+    from simulation.records import CellState, LocalObservation, ObservationCell, AgentObservation
+
+    path = ((0, 0), (1, 0), (2, 0))
+    known = tuple(ObservationCell(position, CellState.FREE) for position in path)
+    local = LocalObservation("A", 2, (2, 0), tuple())
+    observation = AgentObservation(
+        agent_id="A", step=2, position=(2, 0), known_cells=known,
+        visited_cells=set(path), visit_counts=tuple(), trajectory=path,
+        latest_observation=local, known_map_version=len(known),
+    )
+    policy = CutDFS("right", "right")
+    policy._update_pruning(observation)
+    assert not policy._pruned_cells
+    assert policy.get_config()["prune_events"] == 0
+
+
+def test_cut_dfs_is_registered_with_short_name_and_hand_priority():
+    from algorithms.cut_dfs import CutDFS
+    from examples.run_experiment import _make_policy
+    policy = _make_policy({"name": "cut_dfs", "handedness": "right"})
+    assert isinstance(policy, CutDFS)
+    assert policy.name == "cut_dfs"
+    assert policy.handedness == "right"
+
+
+
+def test_wait_and_demo_have_distinct_short_names():
+    from examples.run_experiment import _make_policy
+    wait = _make_policy({"name": "wait"})
+    demo = _make_policy({"name": "demo", "action": "wait"})
+    assert wait.name == "wait"
+    assert demo.name == "demo"
+
+
+def test_cut_dfs_does_not_prune_a_ring_with_an_open_gap():
+    from algorithms.cut_dfs import CutDFS
+    from simulation.records import AgentObservation, CellState, LocalObservation, ObservationCell
+
+    path = ((0, 0), (1, 0), (2, 0), (2, 1), (2, 2), (1, 2), (0, 2))
+    known = tuple(ObservationCell(position, CellState.FREE) for position in path)
+    observation = AgentObservation(
+        agent_id="A", step=len(path) - 1, position=path[-1], known_cells=known,
+        visited_cells=set(path), visit_counts=tuple(), trajectory=path,
+        latest_observation=LocalObservation("A", len(path) - 1, path[-1], tuple()),
+        known_map_version=len(known),
+    )
+    policy = CutDFS("left", "up")
+    policy._update_pruning(observation)
+    assert not policy._pruned_cells

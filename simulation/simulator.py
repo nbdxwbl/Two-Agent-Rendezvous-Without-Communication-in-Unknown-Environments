@@ -22,6 +22,7 @@ from simulation.records import (
     StepRecord,
 )
 from simulation.rendezvous import check_rendezvous, manhattan_distance
+from algorithms.names import algorithm_result_label
 from simulation.position_validator import validate_start_positions
 
 
@@ -71,7 +72,7 @@ class Simulator:
     synchronous decision and execution semantics.
     """
 
-    MODEL_VERSION = "1.2"
+    MODEL_VERSION = "1.3"
 
     @staticmethod
     def _component_size(grid_map: GridMap, start: Position) -> int:
@@ -272,8 +273,12 @@ class Simulator:
             "agent_a_start": list(self.start_a),
             "agent_b_start": list(self.start_b),
             "initial_distance": self.initial_distance,
-            "algorithm_a": _algorithm_name(self.algorithm_a),
-            "algorithm_b": _algorithm_name(self.algorithm_b),
+            "algorithm_a": algorithm_result_label(
+                _algorithm_name(self.algorithm_a), self._algorithm_config(self.algorithm_a).get("handedness")
+            ),
+            "algorithm_b": algorithm_result_label(
+                _algorithm_name(self.algorithm_b), self._algorithm_config(self.algorithm_b).get("handedness")
+            ),
             "algorithm_seed": self.algorithm_seed,
             "agent_a_algorithm_seed": seed_a,
             "agent_b_algorithm_seed": seed_b,
@@ -290,7 +295,7 @@ class Simulator:
                 "boundary_observable": True,
                 "obstacles_observable": True,
                 "decision_execution": "synchronous",
-                "rendezvous": "same cell or Manhattan distance one",
+                "rendezvous": "same cell, orthogonal neighbor, or clear diagonal (both side cells traversable)",
                 "communication": False,
             },
         }
@@ -339,7 +344,7 @@ class Simulator:
         self.agent_b.update_observation(observation_b)
 
         initial_rendezvous = check_rendezvous(
-            self.agent_a.position, self.agent_b.position
+            self.agent_a.position, self.agent_b.position, self.environment
         )
         if initial_rendezvous is not None:
             self.status = initial_rendezvous
@@ -388,6 +393,7 @@ class Simulator:
         mapping = {
             SimulationStatus.SUCCESS_SAME_CELL: "same_cell_rendezvous",
             SimulationStatus.SUCCESS_ADJACENT: "adjacent_rendezvous",
+            SimulationStatus.SUCCESS_DIAGONAL: "diagonal_rendezvous",
             SimulationStatus.UNREACHABLE: "unreachable_components",
             SimulationStatus.TIMEOUT: "step_limit_reached",
         }
@@ -453,7 +459,7 @@ class Simulator:
         # map is static and legal moves stay within a connected component, it
         # cannot change during this run. Only rendezvous and timeout need checks here.
         rendezvous_status = check_rendezvous(
-            self.agent_a.position, self.agent_b.position
+            self.agent_a.position, self.agent_b.position, self.environment
         )
         if rendezvous_status is not None:
             self.status = rendezvous_status
@@ -584,5 +590,12 @@ class Simulator:
             agent_b=self.agent_b.statistics(free_cells),
         )
         if self.recorder is not None:
-            self.recorder.finalize(self._summary, self.step_records)
+            self.recorder.finalize(
+                self._summary,
+                self.step_records,
+                metadata_updates={
+                    "algorithm_a_runtime_config": self._algorithm_config(self.algorithm_a),
+                    "algorithm_b_runtime_config": self._algorithm_config(self.algorithm_b),
+                },
+            )
         self._finalized = True

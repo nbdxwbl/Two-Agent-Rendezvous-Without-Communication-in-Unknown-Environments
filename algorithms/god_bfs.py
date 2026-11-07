@@ -40,7 +40,7 @@ class GodBFSPlan:
     route_a: AgentRoute
     route_b: AgentRoute
     rendezvous_steps: int
-    objective: str = "minimum_synchronous_steps_to_same_or_adjacent_cells"
+    objective: str = "minimum_synchronous_steps_to_same_orthogonal_or_clear_diagonal_cells"
 
     @property
     def rendezvous_pair(self) -> tuple[Position, Position]:
@@ -51,11 +51,10 @@ class GodBFSPlanner:
     """Find the minimum-time rendezvous plan using two ground-truth BFS runs.
 
     Each agent may move at most one four-neighbor edge per time step and may
-    wait. The simulator declares success when the agents occupy the same cell
-    or orthogonally adjacent cells. Therefore, for every candidate endpoint
-    pair (u, v) with Manhattan distance <= 1, the earliest synchronized
-    arrival is max(dist_A[u], dist_B[v]). Minimizing this quantity is globally
-    optimal under the simulator's movement and rendezvous rules.
+    wait. Success includes same-cell, orthogonal-neighbor, and diagonal pairs
+    whose two orthogonal side cells are both traversable. The earliest
+    synchronized arrival for a valid endpoint pair (u, v) is
+    max(dist_A[u], dist_B[v]); minimizing this quantity is globally optimal.
     """
 
     def __init__(self, grid_map: GridMap, start_a: Position, start_b: Position):
@@ -105,20 +104,33 @@ class GodBFSPlanner:
         best_key: tuple[object, ...] | None = None
         best_pair: tuple[Position, Position] | None = None
 
-        # For each A endpoint u, only u itself and its four free neighbors
-        # can be valid B endpoints under the simulator's success condition.
+        # Candidate B endpoints include same, orthogonal, and diagonal cells.
+        # Diagonal pairs are accepted only if both corner-adjacent side cells
+        # are free, matching the simulator's no-corner-cutting rule.
+        offsets = (
+            (0, 0), (0, -1), (1, 0), (0, 1), (-1, 0),
+            (-1, -1), (1, -1), (1, 1), (-1, 1),
+        )
         for endpoint_a, distance_a in self._dist_a.items():
             x, y = endpoint_a
-            candidates = [endpoint_a]
-            candidates.extend((x + dx, y + dy) for _, (dx, dy) in _ACTIONS)
-            for endpoint_b in candidates:
+            for dx, dy in offsets:
+                endpoint_b = (x + dx, y + dy)
                 distance_b = self._dist_b.get(endpoint_b)
                 if distance_b is None:
                     continue
-                same_cell_preference = 0 if endpoint_a == endpoint_b else 1
+                if abs(dx) == 1 and abs(dy) == 1:
+                    side_a = (x + dx, y)
+                    side_b = (x, y + dy)
+                    if not self.grid_map.is_free(side_a) or not self.grid_map.is_free(side_b):
+                        continue
+                rendezvous_preference = (
+                    0 if dx == 0 and dy == 0
+                    else 1 if abs(dx) + abs(dy) == 1
+                    else 2
+                )
                 key = (
                     max(distance_a, distance_b),
-                    same_cell_preference,
+                    rendezvous_preference,
                     distance_a + distance_b,
                     endpoint_a,
                     endpoint_b,
@@ -128,7 +140,7 @@ class GodBFSPlanner:
                     best_pair = (endpoint_a, endpoint_b)
 
         if best_key is None or best_pair is None:
-            raise RuntimeError("No valid same-cell or adjacent-cell rendezvous endpoint pair exists.")
+            raise RuntimeError("No valid same-cell, orthogonal, or clear-diagonal rendezvous endpoint pair exists.")
 
         endpoint_a, endpoint_b = best_pair
         path_a = self._reconstruct_path(self._parent_a, endpoint_a)
@@ -144,8 +156,8 @@ class GodBFSPlanner:
 class GodBFSAgentPolicy(BaseAlgorithm):
     """One agent's executor for a precomputed centralized GOD BFS plan."""
 
-    name = "god_bfs_oracle"
-    VERSION = "1.0"
+    name = "god"
+    VERSION = "1.1"
 
     def __init__(self, planner: GodBFSPlanner, agent_id: str):
         if agent_id not in {"A", "B"}:
