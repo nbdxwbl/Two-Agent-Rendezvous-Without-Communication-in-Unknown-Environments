@@ -16,6 +16,8 @@ from typing import Any
 
 from algorithms.bfs import BreadthFirstExplorationPolicy
 from algorithms.dfs import DepthFirstExplorationPolicy
+from algorithms.greedy_frontier import GreedyFrontierExplorationPolicy
+from algorithms.shortest_backtracking_dfs import ShortestBacktrackingDFS
 from algorithms.random_walk import RandomWalkPolicy
 from algorithms.god_bfs import GodBFSAgentPolicy, GodBFSPlanner
 from experiments.experiment_config import ExperimentConfig
@@ -159,6 +161,11 @@ def _make_policy(
         return ScriptedDemoPolicy(action)
     if name == "random_walk":
         return RandomWalkPolicy()
+    if name == "greedy_frontier":
+        return GreedyFrontierExplorationPolicy(
+            handedness=str(spec.get("handedness", "left")),
+            initial_heading=str(spec.get("initial_heading", "up")),
+        )
     if name in {"bfs", "bfs_left", "bfs_right"}:
         handedness = spec.get("handedness")
         if handedness is None and name.endswith("_left"):
@@ -179,8 +186,22 @@ def _make_policy(
             handedness=str(handedness or "left"),
             initial_heading=str(spec.get("initial_heading", "up")),
         )
+    if name in {
+        "dfs_shortest", "dfs_shortest_backtracking",
+        "dfs_shortest_left", "dfs_shortest_right",
+    }:
+        handedness = spec.get("handedness")
+        if handedness is None and name.endswith("_left"):
+            handedness = "left"
+        elif handedness is None and name.endswith("_right"):
+            handedness = "right"
+        return ShortestBacktrackingDFS(
+            handedness=str(handedness or "left"),
+            initial_heading=str(spec.get("initial_heading", "up")),
+        )
     raise ValueError(
-        f"Unsupported algorithm {name!r}. Available: scripted_demo, random_walk, bfs, dfs, god_bfs."
+        f"Unsupported algorithm {name!r}. Available: scripted_demo, random_walk, "
+        "bfs, dfs, greedy_frontier, dfs_shortest_backtracking, god_bfs."
     )
 
 

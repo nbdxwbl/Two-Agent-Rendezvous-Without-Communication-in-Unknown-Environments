@@ -1,31 +1,31 @@
-# GOD BFS 增量补丁安装说明
+# 项目代码更新说明
 
-本补丁只包含新增算法、两个必要的现有文件修改、示例配置、测试和说明文档。不包含 algorithms 中其他算法、maps、simulation、venv 或任何实验结果，不会用无关文件覆盖项目。
+本压缩包包含项目源码、配置、测试和文档，不包含体积较大的 `maps/` 地图包、地图数据、实验结果、虚拟环境或 IDE 缓存。
 
-## 安装
+## 合并方式
 
-1. 备份当前项目。
-2. 将压缩包内容解压到项目根目录，保持目录结构并允许替换同名文件。
-3. 确认新增 `algorithms/god_bfs.py`。
-4. 确认更新了 `examples/run_experiment.py` 和 `experiments/experiment_config.py`。
-5. 确认新增 `configs/experiments/god_bfs_oracle.json`。
+1. 先备份当前项目。
+2. 将压缩包解压到项目根目录，保留目录结构并允许更新同名源码和文档。
+3. 将原项目的 `maps/` 目录及地图数据放回根目录；不要用空目录替代。
+4. 保留已有 `results/` 实验结果和 `configs/scenarios/` 场景记录。
+5. 安装 `requirements.txt` 中的依赖后，再运行测试和实验。
 
-## 运行
+## 新增算法
 
-```powershell
-python -m examples.run_experiment --config configs/experiments/god_bfs_oracle.json
+- `greedy_frontier`：最近可达已知前沿点搜索。
+- `dfs_shortest_backtracking`：方案 C 最短回溯左右优先 DFS；也支持 `dfs_shortest`、`dfs_shortest_left`、`dfs_shortest_right` 别名。
+
+示例配置：
+
+```bash
+python -m examples.run_experiment --config configs/experiments/greedy_frontier_dual_left_right.json
+python -m examples.run_experiment --config configs/experiments/dfs_shortest_backtracking_dual_left_right.json
 ```
-
-## 批量实验
-
-现有批量管理器不需要修改。`algorithm_pairs` 中双方均填写 `{"name":"god_bfs"}` 即可，单次配置验证器会检查双方必须同时使用 GOD。
 
 ## 测试
 
-```powershell
-python -m pytest -q tests/test_god_bfs.py
+```bash
+python -m pytest -q
 ```
 
-## 注意
-
-GOD BFS 是完整地图 + 双方初始位置的全知集中式 oracle，作为理想信息条件下的最优上界。它不满足未知环境、无通信约束，论文中应单独标明这一点。
+完整测试依赖项目原有 `maps/` 包及相应测试地图。当前交付包未包含它们。

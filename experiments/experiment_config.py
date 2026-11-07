@@ -9,7 +9,12 @@ from typing import Any
 
 
 _ALLOWED_MAP_SOURCES = {"generated", "simple_test", "movingai"}
-_ALLOWED_ALGORITHMS = {"scripted_demo", "random_walk", "bfs", "bfs_left", "bfs_right", "dfs", "dfs_left", "dfs_right", "god", "god_bfs"}
+_ALLOWED_ALGORITHMS = {
+    "scripted_demo", "random_walk", "bfs", "bfs_left", "bfs_right",
+    "dfs", "dfs_left", "dfs_right", "greedy_frontier",
+    "dfs_shortest", "dfs_shortest_backtracking",
+    "dfs_shortest_left", "dfs_shortest_right", "god", "god_bfs",
+}
 _ALLOWED_HEADINGS = {"up", "right", "down", "left"}
 
 
@@ -97,7 +102,7 @@ class ExperimentConfig:
             heading = str(spec.get("initial_heading", "up")).lower()
             if heading not in _ALLOWED_HEADINGS:
                 raise ValueError(f"algorithms.{agent}.initial_heading must be one of {sorted(_ALLOWED_HEADINGS)}.")
-            if name.startswith(("bfs", "dfs")):
+            if name.startswith(("bfs", "dfs")) or name == "greedy_frontier":
                 handedness = spec.get("handedness")
                 if handedness is not None and handedness not in {"left", "right"}:
                     raise ValueError(f"algorithms.{agent}.handedness must be 'left' or 'right'.")

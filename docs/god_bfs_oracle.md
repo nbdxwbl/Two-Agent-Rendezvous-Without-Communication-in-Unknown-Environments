@@ -18,7 +18,7 @@
 
 ## 3. 配置
 
-必须让双方都配置为 `god_bfs`，不允许只给其中一个智能体使用，也不允许与 DFS/BFS/Random Walk 混搭：
+双方都必须使用 `god_bfs`（也接受别名 `god`），不允许只给其中一个智能体使用，也不允许与 DFS/BFS/Random Walk 混搭：
 
 ```json
 "algorithms": {

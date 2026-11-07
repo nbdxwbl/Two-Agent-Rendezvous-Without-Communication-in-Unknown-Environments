@@ -1,0 +1,27 @@
+{
+  "scenario_id": "S_16c8e6f678ee",
+  "map_id": "random_medium_48",
+  "map_source": "movingai",
+  "map_path": "maps/benchmarks/movingai/random/random_medium_48.map",
+  "map_fingerprint": "45b23faa26f1d4cc30c27008db376f76b67eedc33d500471f81bc8677aea8bb6",
+  "map_width": 48,
+  "map_height": 48,
+  "free_cell_count": 1727,
+  "blocked_cell_count": 577,
+  "agent_a_start": [
+    21,
+    10
+  ],
+  "agent_b_start": [
+    10,
+    28
+  ],
+  "start_seed": 2035,
+  "map_seed": null,
+  "connectivity": 4,
+  "require_distinct_starts": true,
+  "require_same_component": true,
+  "sampling_policy": "uniform_component_then_uniform_cells",
+  "schema_version": 1,
+  "notes": "Generated or loaded by the unified experiment configuration."
+}

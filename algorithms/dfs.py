@@ -183,15 +183,28 @@ class DepthFirstExplorationPolicy(BaseAlgorithm):
             self._heading = action
             return action
 
-        if len(self._stack) > 1:
-            parent = self._stack[-2]
-            action = action_between(current, parent)
-            self._pending = (current, parent, "backtrack")
-            self._heading = action
+        action = self._select_backtrack_action(observation, current)
+        if action is not None:
             return action
 
         self._complete = True
         return Action.WAIT
+
+    def _select_backtrack_action(
+        self, observation: AgentObservation, current: Position
+    ) -> Action | None:
+        """Select the next physical backtracking action.
+
+        Subclasses may replace parent-edge backtracking while retaining the
+        original DFS branch selection and stack management.
+        """
+        if len(self._stack) <= 1:
+            return None
+        parent = self._stack[-2]
+        action = action_between(current, parent)
+        self._pending = (current, parent, "backtrack")
+        self._heading = action
+        return action
 
 
 # Explicit names are convenient for configuration files and experiment tables.

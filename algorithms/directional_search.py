@@ -242,3 +242,69 @@ def wall_contact_decision(
         return True, None
 
     return False, None
+
+
+def known_map_bfs_tree(
+    observation: AgentObservation,
+    start: Position,
+    heading: Action,
+    handedness: str,
+) -> tuple[dict[Position, Position | None], dict[Position, int], tuple[Position, ...]]:
+    """Build a shortest-path tree over this agent's known FREE cells.
+
+    The returned visit order is deterministic. Equal-length routes are
+    resolved by the same relative L-F-R-B / R-F-L-B order used by DFS/BFS.
+    No ground-truth map or other-agent state is accessed.
+    """
+    if observation.known_state(start) is not CellState.FREE:
+        return {}, {}, ()
+
+    queue = deque([start])
+    parent: dict[Position, Position | None] = {start: None}
+    distance: dict[Position, int] = {start: 0}
+    order: list[Position] = []
+    neighbor_order = relative_action_order(heading, handedness)
+
+    while queue:
+        current = queue.popleft()
+        order.append(current)
+        for action in neighbor_order:
+            dx, dy = ACTION_DELTAS[action]
+            neighbor = (current[0] + dx, current[1] + dy)
+            if neighbor in parent:
+                continue
+            if observation.known_state(neighbor) is not CellState.FREE:
+                continue
+            parent[neighbor] = current
+            distance[neighbor] = distance[current] + 1
+            queue.append(neighbor)
+
+    return parent, distance, tuple(order)
+
+
+def reconstruct_known_map_path(
+    parent: dict[Position, Position | None],
+    goal: Position,
+) -> list[Position] | None:
+    """Reconstruct a path from the BFS-tree root to ``goal``."""
+    if goal not in parent:
+        return None
+    path = [goal]
+    current = goal
+    while parent[current] is not None:
+        current = parent[current]  # type: ignore[assignment]
+        path.append(current)
+    path.reverse()
+    return path
+
+
+def is_known_frontier(observation: AgentObservation, position: Position) -> bool:
+    """Return whether a known FREE cell borders at least one unknown cell."""
+    if observation.known_state(position) is not CellState.FREE:
+        return False
+    x, y = position
+    for dx, dy in ACTION_DELTAS.values():
+        state = observation.known_state((x + dx, y + dy))
+        if state is None or state is CellState.UNKNOWN:
+            return True
+    return False

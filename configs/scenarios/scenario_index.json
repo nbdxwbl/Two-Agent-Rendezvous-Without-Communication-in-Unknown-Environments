@@ -1,6 +1,6 @@
 {
   "index_schema_version": 1,
-  "scenario_count": 30,
+  "scenario_count": 93,
   "scenarios": [
     {
       "scenario_id": "S_328a84dd16f7",
@@ -118,6 +118,167 @@
       "relative_path": "movingai/maze_corridor1_32/movingai_maze_corridor1_32_4conn_distinct_samecomp_seed2028_S_71c9faa06964.json"
     },
     {
+      "scenario_id": "S_bd072113dda4",
+      "map_source": "movingai",
+      "map_id": "maze_corridor1_32",
+      "map_width": 32,
+      "map_height": 32,
+      "agent_a_start": [
+        10,
+        27
+      ],
+      "agent_b_start": [
+        31,
+        9
+      ],
+      "start_seed": 2029,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "5dadff7b23ec01b3ee754a433bd3339bbd5179f1d51ca16c1de910f963509f40",
+      "relative_path": "movingai/maze_corridor1_32/movingai_maze_corridor1_32_4conn_distinct_samecomp_seed2029_S_bd072113dda4.json"
+    },
+    {
+      "scenario_id": "S_fc3e85db14c0",
+      "map_source": "movingai",
+      "map_id": "maze_corridor1_32",
+      "map_width": 32,
+      "map_height": 32,
+      "agent_a_start": [
+        27,
+        17
+      ],
+      "agent_b_start": [
+        23,
+        2
+      ],
+      "start_seed": 2030,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "5dadff7b23ec01b3ee754a433bd3339bbd5179f1d51ca16c1de910f963509f40",
+      "relative_path": "movingai/maze_corridor1_32/movingai_maze_corridor1_32_4conn_distinct_samecomp_seed2030_S_fc3e85db14c0.json"
+    },
+    {
+      "scenario_id": "S_490dbb6f56cd",
+      "map_source": "movingai",
+      "map_id": "maze_corridor1_32",
+      "map_width": 32,
+      "map_height": 32,
+      "agent_a_start": [
+        6,
+        9
+      ],
+      "agent_b_start": [
+        2,
+        23
+      ],
+      "start_seed": 2031,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "5dadff7b23ec01b3ee754a433bd3339bbd5179f1d51ca16c1de910f963509f40",
+      "relative_path": "movingai/maze_corridor1_32/movingai_maze_corridor1_32_4conn_distinct_samecomp_seed2031_S_490dbb6f56cd.json"
+    },
+    {
+      "scenario_id": "S_799f1e54c5b5",
+      "map_source": "movingai",
+      "map_id": "maze_corridor1_32",
+      "map_width": 32,
+      "map_height": 32,
+      "agent_a_start": [
+        13,
+        14
+      ],
+      "agent_b_start": [
+        29,
+        14
+      ],
+      "start_seed": 2032,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "5dadff7b23ec01b3ee754a433bd3339bbd5179f1d51ca16c1de910f963509f40",
+      "relative_path": "movingai/maze_corridor1_32/movingai_maze_corridor1_32_4conn_distinct_samecomp_seed2032_S_799f1e54c5b5.json"
+    },
+    {
+      "scenario_id": "S_b2eb4256be8e",
+      "map_source": "movingai",
+      "map_id": "maze_corridor1_32",
+      "map_width": 32,
+      "map_height": 32,
+      "agent_a_start": [
+        20,
+        9
+      ],
+      "agent_b_start": [
+        11,
+        31
+      ],
+      "start_seed": 2033,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "5dadff7b23ec01b3ee754a433bd3339bbd5179f1d51ca16c1de910f963509f40",
+      "relative_path": "movingai/maze_corridor1_32/movingai_maze_corridor1_32_4conn_distinct_samecomp_seed2033_S_b2eb4256be8e.json"
+    },
+    {
+      "scenario_id": "S_6b447769a219",
+      "map_source": "movingai",
+      "map_id": "maze_corridor1_32",
+      "map_width": 32,
+      "map_height": 32,
+      "agent_a_start": [
+        21,
+        5
+      ],
+      "agent_b_start": [
+        15,
+        14
+      ],
+      "start_seed": 2034,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "5dadff7b23ec01b3ee754a433bd3339bbd5179f1d51ca16c1de910f963509f40",
+      "relative_path": "movingai/maze_corridor1_32/movingai_maze_corridor1_32_4conn_distinct_samecomp_seed2034_S_6b447769a219.json"
+    },
+    {
+      "scenario_id": "S_a192163c028a",
+      "map_source": "movingai",
+      "map_id": "maze_corridor1_32",
+      "map_width": 32,
+      "map_height": 32,
+      "agent_a_start": [
+        23,
+        13
+      ],
+      "agent_b_start": [
+        23,
+        19
+      ],
+      "start_seed": 2035,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "5dadff7b23ec01b3ee754a433bd3339bbd5179f1d51ca16c1de910f963509f40",
+      "relative_path": "movingai/maze_corridor1_32/movingai_maze_corridor1_32_4conn_distinct_samecomp_seed2035_S_a192163c028a.json"
+    },
+    {
       "scenario_id": "S_61954e00fbbd",
       "map_source": "movingai",
       "map_id": "maze_corridor2_48",
@@ -185,6 +346,167 @@
       "sampling_policy": "uniform_component_then_uniform_cells",
       "map_fingerprint": "7a2157122f9d8a32a34c8ed28c8129e1d41c22703cf28191ffddda37af06a84d",
       "relative_path": "movingai/maze_corridor2_48/movingai_maze_corridor2_48_4conn_distinct_samecomp_seed2028_S_8175743deb49.json"
+    },
+    {
+      "scenario_id": "S_c707e71581ff",
+      "map_source": "movingai",
+      "map_id": "maze_corridor2_48",
+      "map_width": 48,
+      "map_height": 48,
+      "agent_a_start": [
+        29,
+        33
+      ],
+      "agent_b_start": [
+        47,
+        33
+      ],
+      "start_seed": 2029,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "7a2157122f9d8a32a34c8ed28c8129e1d41c22703cf28191ffddda37af06a84d",
+      "relative_path": "movingai/maze_corridor2_48/movingai_maze_corridor2_48_4conn_distinct_samecomp_seed2029_S_c707e71581ff.json"
+    },
+    {
+      "scenario_id": "S_a78065544645",
+      "map_source": "movingai",
+      "map_id": "maze_corridor2_48",
+      "map_width": 48,
+      "map_height": 48,
+      "agent_a_start": [
+        33,
+        30
+      ],
+      "agent_b_start": [
+        4,
+        15
+      ],
+      "start_seed": 2030,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "7a2157122f9d8a32a34c8ed28c8129e1d41c22703cf28191ffddda37af06a84d",
+      "relative_path": "movingai/maze_corridor2_48/movingai_maze_corridor2_48_4conn_distinct_samecomp_seed2030_S_a78065544645.json"
+    },
+    {
+      "scenario_id": "S_7e7a92c63641",
+      "map_source": "movingai",
+      "map_id": "maze_corridor2_48",
+      "map_width": 48,
+      "map_height": 48,
+      "agent_a_start": [
+        37,
+        33
+      ],
+      "agent_b_start": [
+        24,
+        36
+      ],
+      "start_seed": 2031,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "7a2157122f9d8a32a34c8ed28c8129e1d41c22703cf28191ffddda37af06a84d",
+      "relative_path": "movingai/maze_corridor2_48/movingai_maze_corridor2_48_4conn_distinct_samecomp_seed2031_S_7e7a92c63641.json"
+    },
+    {
+      "scenario_id": "S_00f0d6ce010f",
+      "map_source": "movingai",
+      "map_id": "maze_corridor2_48",
+      "map_width": 48,
+      "map_height": 48,
+      "agent_a_start": [
+        38,
+        35
+      ],
+      "agent_b_start": [
+        14,
+        18
+      ],
+      "start_seed": 2032,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "7a2157122f9d8a32a34c8ed28c8129e1d41c22703cf28191ffddda37af06a84d",
+      "relative_path": "movingai/maze_corridor2_48/movingai_maze_corridor2_48_4conn_distinct_samecomp_seed2032_S_00f0d6ce010f.json"
+    },
+    {
+      "scenario_id": "S_59057d65236b",
+      "map_source": "movingai",
+      "map_id": "maze_corridor2_48",
+      "map_width": 48,
+      "map_height": 48,
+      "agent_a_start": [
+        27,
+        10
+      ],
+      "agent_b_start": [
+        12,
+        21
+      ],
+      "start_seed": 2033,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "7a2157122f9d8a32a34c8ed28c8129e1d41c22703cf28191ffddda37af06a84d",
+      "relative_path": "movingai/maze_corridor2_48/movingai_maze_corridor2_48_4conn_distinct_samecomp_seed2033_S_59057d65236b.json"
+    },
+    {
+      "scenario_id": "S_6b83769c9fe9",
+      "map_source": "movingai",
+      "map_id": "maze_corridor2_48",
+      "map_width": 48,
+      "map_height": 48,
+      "agent_a_start": [
+        18,
+        8
+      ],
+      "agent_b_start": [
+        18,
+        27
+      ],
+      "start_seed": 2034,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "7a2157122f9d8a32a34c8ed28c8129e1d41c22703cf28191ffddda37af06a84d",
+      "relative_path": "movingai/maze_corridor2_48/movingai_maze_corridor2_48_4conn_distinct_samecomp_seed2034_S_6b83769c9fe9.json"
+    },
+    {
+      "scenario_id": "S_da65ee158de3",
+      "map_source": "movingai",
+      "map_id": "maze_corridor2_48",
+      "map_width": 48,
+      "map_height": 48,
+      "agent_a_start": [
+        32,
+        9
+      ],
+      "agent_b_start": [
+        44,
+        35
+      ],
+      "start_seed": 2035,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "7a2157122f9d8a32a34c8ed28c8129e1d41c22703cf28191ffddda37af06a84d",
+      "relative_path": "movingai/maze_corridor2_48/movingai_maze_corridor2_48_4conn_distinct_samecomp_seed2035_S_da65ee158de3.json"
     },
     {
       "scenario_id": "S_756878e95440",
@@ -256,6 +578,167 @@
       "relative_path": "movingai/maze_corridor4_64/movingai_maze_corridor4_64_4conn_distinct_samecomp_seed2028_S_eabf8135f363.json"
     },
     {
+      "scenario_id": "S_e061cb8b524e",
+      "map_source": "movingai",
+      "map_id": "maze_corridor4_64",
+      "map_width": 64,
+      "map_height": 64,
+      "agent_a_start": [
+        43,
+        46
+      ],
+      "agent_b_start": [
+        37,
+        8
+      ],
+      "start_seed": 2029,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "7adac66e1f8e162ee9e991cf590417cb13e53db091cd76d4cd782d4f89ae6417",
+      "relative_path": "movingai/maze_corridor4_64/movingai_maze_corridor4_64_4conn_distinct_samecomp_seed2029_S_e061cb8b524e.json"
+    },
+    {
+      "scenario_id": "S_7526ce24010a",
+      "map_source": "movingai",
+      "map_id": "maze_corridor4_64",
+      "map_width": 64,
+      "map_height": 64,
+      "agent_a_start": [
+        21,
+        0
+      ],
+      "agent_b_start": [
+        20,
+        15
+      ],
+      "start_seed": 2030,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "7adac66e1f8e162ee9e991cf590417cb13e53db091cd76d4cd782d4f89ae6417",
+      "relative_path": "movingai/maze_corridor4_64/movingai_maze_corridor4_64_4conn_distinct_samecomp_seed2030_S_7526ce24010a.json"
+    },
+    {
+      "scenario_id": "S_69e9cfd1cef7",
+      "map_source": "movingai",
+      "map_id": "maze_corridor4_64",
+      "map_width": 64,
+      "map_height": 64,
+      "agent_a_start": [
+        11,
+        56
+      ],
+      "agent_b_start": [
+        32,
+        25
+      ],
+      "start_seed": 2031,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "7adac66e1f8e162ee9e991cf590417cb13e53db091cd76d4cd782d4f89ae6417",
+      "relative_path": "movingai/maze_corridor4_64/movingai_maze_corridor4_64_4conn_distinct_samecomp_seed2031_S_69e9cfd1cef7.json"
+    },
+    {
+      "scenario_id": "S_0218a7232f0c",
+      "map_source": "movingai",
+      "map_id": "maze_corridor4_64",
+      "map_width": 64,
+      "map_height": 64,
+      "agent_a_start": [
+        52,
+        9
+      ],
+      "agent_b_start": [
+        39,
+        35
+      ],
+      "start_seed": 2032,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "7adac66e1f8e162ee9e991cf590417cb13e53db091cd76d4cd782d4f89ae6417",
+      "relative_path": "movingai/maze_corridor4_64/movingai_maze_corridor4_64_4conn_distinct_samecomp_seed2032_S_0218a7232f0c.json"
+    },
+    {
+      "scenario_id": "S_37ac1d60fd88",
+      "map_source": "movingai",
+      "map_id": "maze_corridor4_64",
+      "map_width": 64,
+      "map_height": 64,
+      "agent_a_start": [
+        7,
+        8
+      ],
+      "agent_b_start": [
+        25,
+        36
+      ],
+      "start_seed": 2033,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "7adac66e1f8e162ee9e991cf590417cb13e53db091cd76d4cd782d4f89ae6417",
+      "relative_path": "movingai/maze_corridor4_64/movingai_maze_corridor4_64_4conn_distinct_samecomp_seed2033_S_37ac1d60fd88.json"
+    },
+    {
+      "scenario_id": "S_5ef32e579829",
+      "map_source": "movingai",
+      "map_id": "maze_corridor4_64",
+      "map_width": 64,
+      "map_height": 64,
+      "agent_a_start": [
+        14,
+        14
+      ],
+      "agent_b_start": [
+        58,
+        28
+      ],
+      "start_seed": 2034,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "7adac66e1f8e162ee9e991cf590417cb13e53db091cd76d4cd782d4f89ae6417",
+      "relative_path": "movingai/maze_corridor4_64/movingai_maze_corridor4_64_4conn_distinct_samecomp_seed2034_S_5ef32e579829.json"
+    },
+    {
+      "scenario_id": "S_3451da39820c",
+      "map_source": "movingai",
+      "map_id": "maze_corridor4_64",
+      "map_width": 64,
+      "map_height": 64,
+      "agent_a_start": [
+        43,
+        14
+      ],
+      "agent_b_start": [
+        2,
+        51
+      ],
+      "start_seed": 2035,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "7adac66e1f8e162ee9e991cf590417cb13e53db091cd76d4cd782d4f89ae6417",
+      "relative_path": "movingai/maze_corridor4_64/movingai_maze_corridor4_64_4conn_distinct_samecomp_seed2035_S_3451da39820c.json"
+    },
+    {
       "scenario_id": "S_763d0c557d7f",
       "map_source": "movingai",
       "map_id": "random_high_64",
@@ -323,6 +806,167 @@
       "sampling_policy": "uniform_component_then_uniform_cells",
       "map_fingerprint": "efd03ae192151a225e6f2e7e1588cc3bcd3c9e38fe5cac458c9b7afc2a9ce070",
       "relative_path": "movingai/random_high_64/movingai_random_high_64_4conn_distinct_samecomp_seed2028_S_f463a4373e5a.json"
+    },
+    {
+      "scenario_id": "S_9a9192134d5a",
+      "map_source": "movingai",
+      "map_id": "random_high_64",
+      "map_width": 64,
+      "map_height": 64,
+      "agent_a_start": [
+        47,
+        11
+      ],
+      "agent_b_start": [
+        22,
+        51
+      ],
+      "start_seed": 2029,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "efd03ae192151a225e6f2e7e1588cc3bcd3c9e38fe5cac458c9b7afc2a9ce070",
+      "relative_path": "movingai/random_high_64/movingai_random_high_64_4conn_distinct_samecomp_seed2029_S_9a9192134d5a.json"
+    },
+    {
+      "scenario_id": "S_812465010f2e",
+      "map_source": "movingai",
+      "map_id": "random_high_64",
+      "map_width": 64,
+      "map_height": 64,
+      "agent_a_start": [
+        37,
+        45
+      ],
+      "agent_b_start": [
+        9,
+        10
+      ],
+      "start_seed": 2030,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "efd03ae192151a225e6f2e7e1588cc3bcd3c9e38fe5cac458c9b7afc2a9ce070",
+      "relative_path": "movingai/random_high_64/movingai_random_high_64_4conn_distinct_samecomp_seed2030_S_812465010f2e.json"
+    },
+    {
+      "scenario_id": "S_239f0db50a70",
+      "map_source": "movingai",
+      "map_id": "random_high_64",
+      "map_width": 64,
+      "map_height": 64,
+      "agent_a_start": [
+        12,
+        56
+      ],
+      "agent_b_start": [
+        55,
+        32
+      ],
+      "start_seed": 2031,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "efd03ae192151a225e6f2e7e1588cc3bcd3c9e38fe5cac458c9b7afc2a9ce070",
+      "relative_path": "movingai/random_high_64/movingai_random_high_64_4conn_distinct_samecomp_seed2031_S_239f0db50a70.json"
+    },
+    {
+      "scenario_id": "S_306dbdd405c6",
+      "map_source": "movingai",
+      "map_id": "random_high_64",
+      "map_width": 64,
+      "map_height": 64,
+      "agent_a_start": [
+        35,
+        51
+      ],
+      "agent_b_start": [
+        35,
+        63
+      ],
+      "start_seed": 2032,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "efd03ae192151a225e6f2e7e1588cc3bcd3c9e38fe5cac458c9b7afc2a9ce070",
+      "relative_path": "movingai/random_high_64/movingai_random_high_64_4conn_distinct_samecomp_seed2032_S_306dbdd405c6.json"
+    },
+    {
+      "scenario_id": "S_1d503a2ceefe",
+      "map_source": "movingai",
+      "map_id": "random_high_64",
+      "map_width": 64,
+      "map_height": 64,
+      "agent_a_start": [
+        19,
+        18
+      ],
+      "agent_b_start": [
+        53,
+        2
+      ],
+      "start_seed": 2033,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "efd03ae192151a225e6f2e7e1588cc3bcd3c9e38fe5cac458c9b7afc2a9ce070",
+      "relative_path": "movingai/random_high_64/movingai_random_high_64_4conn_distinct_samecomp_seed2033_S_1d503a2ceefe.json"
+    },
+    {
+      "scenario_id": "S_26cbc3f945a1",
+      "map_source": "movingai",
+      "map_id": "random_high_64",
+      "map_width": 64,
+      "map_height": 64,
+      "agent_a_start": [
+        18,
+        10
+      ],
+      "agent_b_start": [
+        14,
+        62
+      ],
+      "start_seed": 2034,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "efd03ae192151a225e6f2e7e1588cc3bcd3c9e38fe5cac458c9b7afc2a9ce070",
+      "relative_path": "movingai/random_high_64/movingai_random_high_64_4conn_distinct_samecomp_seed2034_S_26cbc3f945a1.json"
+    },
+    {
+      "scenario_id": "S_7f4463788b47",
+      "map_source": "movingai",
+      "map_id": "random_high_64",
+      "map_width": 64,
+      "map_height": 64,
+      "agent_a_start": [
+        18,
+        30
+      ],
+      "agent_b_start": [
+        29,
+        48
+      ],
+      "start_seed": 2035,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "efd03ae192151a225e6f2e7e1588cc3bcd3c9e38fe5cac458c9b7afc2a9ce070",
+      "relative_path": "movingai/random_high_64/movingai_random_high_64_4conn_distinct_samecomp_seed2035_S_7f4463788b47.json"
     },
     {
       "scenario_id": "S_e363e5fc66d1",
@@ -394,6 +1038,167 @@
       "relative_path": "movingai/random_low_32/movingai_random_low_32_4conn_distinct_samecomp_seed2028_S_acfd8fa8c4c7.json"
     },
     {
+      "scenario_id": "S_4480373ef203",
+      "map_source": "movingai",
+      "map_id": "random_low_32",
+      "map_width": 32,
+      "map_height": 32,
+      "agent_a_start": [
+        26,
+        17
+      ],
+      "agent_b_start": [
+        17,
+        7
+      ],
+      "start_seed": 2029,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "cfefdb9f22244bad301851b30fdd38970fff062e79aea28fec81364f76437c75",
+      "relative_path": "movingai/random_low_32/movingai_random_low_32_4conn_distinct_samecomp_seed2029_S_4480373ef203.json"
+    },
+    {
+      "scenario_id": "S_d57f43844063",
+      "map_source": "movingai",
+      "map_id": "random_low_32",
+      "map_width": 32,
+      "map_height": 32,
+      "agent_a_start": [
+        27,
+        2
+      ],
+      "agent_b_start": [
+        4,
+        7
+      ],
+      "start_seed": 2030,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "cfefdb9f22244bad301851b30fdd38970fff062e79aea28fec81364f76437c75",
+      "relative_path": "movingai/random_low_32/movingai_random_low_32_4conn_distinct_samecomp_seed2030_S_d57f43844063.json"
+    },
+    {
+      "scenario_id": "S_cb0fdace4239",
+      "map_source": "movingai",
+      "map_id": "random_low_32",
+      "map_width": 32,
+      "map_height": 32,
+      "agent_a_start": [
+        11,
+        15
+      ],
+      "agent_b_start": [
+        2,
+        27
+      ],
+      "start_seed": 2031,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "cfefdb9f22244bad301851b30fdd38970fff062e79aea28fec81364f76437c75",
+      "relative_path": "movingai/random_low_32/movingai_random_low_32_4conn_distinct_samecomp_seed2031_S_cb0fdace4239.json"
+    },
+    {
+      "scenario_id": "S_288277dc9ddc",
+      "map_source": "movingai",
+      "map_id": "random_low_32",
+      "map_width": 32,
+      "map_height": 32,
+      "agent_a_start": [
+        17,
+        11
+      ],
+      "agent_b_start": [
+        27,
+        6
+      ],
+      "start_seed": 2032,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "cfefdb9f22244bad301851b30fdd38970fff062e79aea28fec81364f76437c75",
+      "relative_path": "movingai/random_low_32/movingai_random_low_32_4conn_distinct_samecomp_seed2032_S_288277dc9ddc.json"
+    },
+    {
+      "scenario_id": "S_2b850e43081b",
+      "map_source": "movingai",
+      "map_id": "random_low_32",
+      "map_width": 32,
+      "map_height": 32,
+      "agent_a_start": [
+        8,
+        6
+      ],
+      "agent_b_start": [
+        25,
+        24
+      ],
+      "start_seed": 2033,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "cfefdb9f22244bad301851b30fdd38970fff062e79aea28fec81364f76437c75",
+      "relative_path": "movingai/random_low_32/movingai_random_low_32_4conn_distinct_samecomp_seed2033_S_2b850e43081b.json"
+    },
+    {
+      "scenario_id": "S_0e822ca7650c",
+      "map_source": "movingai",
+      "map_id": "random_low_32",
+      "map_width": 32,
+      "map_height": 32,
+      "agent_a_start": [
+        11,
+        0
+      ],
+      "agent_b_start": [
+        20,
+        11
+      ],
+      "start_seed": 2034,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "cfefdb9f22244bad301851b30fdd38970fff062e79aea28fec81364f76437c75",
+      "relative_path": "movingai/random_low_32/movingai_random_low_32_4conn_distinct_samecomp_seed2034_S_0e822ca7650c.json"
+    },
+    {
+      "scenario_id": "S_787277c9e7ea",
+      "map_source": "movingai",
+      "map_id": "random_low_32",
+      "map_width": 32,
+      "map_height": 32,
+      "agent_a_start": [
+        4,
+        13
+      ],
+      "agent_b_start": [
+        22,
+        3
+      ],
+      "start_seed": 2035,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "cfefdb9f22244bad301851b30fdd38970fff062e79aea28fec81364f76437c75",
+      "relative_path": "movingai/random_low_32/movingai_random_low_32_4conn_distinct_samecomp_seed2035_S_787277c9e7ea.json"
+    },
+    {
       "scenario_id": "S_eb145a71925d",
       "map_source": "movingai",
       "map_id": "random_medium_48",
@@ -461,6 +1266,167 @@
       "sampling_policy": "uniform_component_then_uniform_cells",
       "map_fingerprint": "45b23faa26f1d4cc30c27008db376f76b67eedc33d500471f81bc8677aea8bb6",
       "relative_path": "movingai/random_medium_48/movingai_random_medium_48_4conn_distinct_samecomp_seed2028_S_0dba12080a41.json"
+    },
+    {
+      "scenario_id": "S_293f689ab225",
+      "map_source": "movingai",
+      "map_id": "random_medium_48",
+      "map_width": 48,
+      "map_height": 48,
+      "agent_a_start": [
+        40,
+        24
+      ],
+      "agent_b_start": [
+        25,
+        16
+      ],
+      "start_seed": 2029,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "45b23faa26f1d4cc30c27008db376f76b67eedc33d500471f81bc8677aea8bb6",
+      "relative_path": "movingai/random_medium_48/movingai_random_medium_48_4conn_distinct_samecomp_seed2029_S_293f689ab225.json"
+    },
+    {
+      "scenario_id": "S_b94bdaa78c13",
+      "map_source": "movingai",
+      "map_id": "random_medium_48",
+      "map_width": 48,
+      "map_height": 48,
+      "agent_a_start": [
+        31,
+        1
+      ],
+      "agent_b_start": [
+        7,
+        13
+      ],
+      "start_seed": 2030,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "45b23faa26f1d4cc30c27008db376f76b67eedc33d500471f81bc8677aea8bb6",
+      "relative_path": "movingai/random_medium_48/movingai_random_medium_48_4conn_distinct_samecomp_seed2030_S_b94bdaa78c13.json"
+    },
+    {
+      "scenario_id": "S_0bd39e08c9e5",
+      "map_source": "movingai",
+      "map_id": "random_medium_48",
+      "map_width": 48,
+      "map_height": 48,
+      "agent_a_start": [
+        22,
+        25
+      ],
+      "agent_b_start": [
+        17,
+        37
+      ],
+      "start_seed": 2031,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "45b23faa26f1d4cc30c27008db376f76b67eedc33d500471f81bc8677aea8bb6",
+      "relative_path": "movingai/random_medium_48/movingai_random_medium_48_4conn_distinct_samecomp_seed2031_S_0bd39e08c9e5.json"
+    },
+    {
+      "scenario_id": "S_894e739b3096",
+      "map_source": "movingai",
+      "map_id": "random_medium_48",
+      "map_width": 48,
+      "map_height": 48,
+      "agent_a_start": [
+        30,
+        17
+      ],
+      "agent_b_start": [
+        27,
+        3
+      ],
+      "start_seed": 2032,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "45b23faa26f1d4cc30c27008db376f76b67eedc33d500471f81bc8677aea8bb6",
+      "relative_path": "movingai/random_medium_48/movingai_random_medium_48_4conn_distinct_samecomp_seed2032_S_894e739b3096.json"
+    },
+    {
+      "scenario_id": "S_39762fa38342",
+      "map_source": "movingai",
+      "map_id": "random_medium_48",
+      "map_width": 48,
+      "map_height": 48,
+      "agent_a_start": [
+        0,
+        15
+      ],
+      "agent_b_start": [
+        42,
+        34
+      ],
+      "start_seed": 2033,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "45b23faa26f1d4cc30c27008db376f76b67eedc33d500471f81bc8677aea8bb6",
+      "relative_path": "movingai/random_medium_48/movingai_random_medium_48_4conn_distinct_samecomp_seed2033_S_39762fa38342.json"
+    },
+    {
+      "scenario_id": "S_809672ef9423",
+      "map_source": "movingai",
+      "map_id": "random_medium_48",
+      "map_width": 48,
+      "map_height": 48,
+      "agent_a_start": [
+        8,
+        0
+      ],
+      "agent_b_start": [
+        26,
+        23
+      ],
+      "start_seed": 2034,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "45b23faa26f1d4cc30c27008db376f76b67eedc33d500471f81bc8677aea8bb6",
+      "relative_path": "movingai/random_medium_48/movingai_random_medium_48_4conn_distinct_samecomp_seed2034_S_809672ef9423.json"
+    },
+    {
+      "scenario_id": "S_16c8e6f678ee",
+      "map_source": "movingai",
+      "map_id": "random_medium_48",
+      "map_width": 48,
+      "map_height": 48,
+      "agent_a_start": [
+        21,
+        10
+      ],
+      "agent_b_start": [
+        10,
+        28
+      ],
+      "start_seed": 2035,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "45b23faa26f1d4cc30c27008db376f76b67eedc33d500471f81bc8677aea8bb6",
+      "relative_path": "movingai/random_medium_48/movingai_random_medium_48_4conn_distinct_samecomp_seed2035_S_16c8e6f678ee.json"
     },
     {
       "scenario_id": "S_a656fcba8589",
@@ -532,6 +1498,167 @@
       "relative_path": "movingai/rooms_16_48/movingai_rooms_16_48_4conn_distinct_samecomp_seed2028_S_6aeff16fb39e.json"
     },
     {
+      "scenario_id": "S_a40e0a0dcd54",
+      "map_source": "movingai",
+      "map_id": "rooms_16_48",
+      "map_width": 48,
+      "map_height": 48,
+      "agent_a_start": [
+        38,
+        23
+      ],
+      "agent_b_start": [
+        15,
+        28
+      ],
+      "start_seed": 2029,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "d678bade128354e1d47949bdb46ef7672d76b932d33023ff59fa129014baea2c",
+      "relative_path": "movingai/rooms_16_48/movingai_rooms_16_48_4conn_distinct_samecomp_seed2029_S_a40e0a0dcd54.json"
+    },
+    {
+      "scenario_id": "S_242a5321ff6b",
+      "map_source": "movingai",
+      "map_id": "rooms_16_48",
+      "map_width": 48,
+      "map_height": 48,
+      "agent_a_start": [
+        40,
+        15
+      ],
+      "agent_b_start": [
+        8,
+        6
+      ],
+      "start_seed": 2030,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "d678bade128354e1d47949bdb46ef7672d76b932d33023ff59fa129014baea2c",
+      "relative_path": "movingai/rooms_16_48/movingai_rooms_16_48_4conn_distinct_samecomp_seed2030_S_242a5321ff6b.json"
+    },
+    {
+      "scenario_id": "S_bc0d49a0bfe4",
+      "map_source": "movingai",
+      "map_id": "rooms_16_48",
+      "map_width": 48,
+      "map_height": 48,
+      "agent_a_start": [
+        10,
+        22
+      ],
+      "agent_b_start": [
+        24,
+        37
+      ],
+      "start_seed": 2031,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "d678bade128354e1d47949bdb46ef7672d76b932d33023ff59fa129014baea2c",
+      "relative_path": "movingai/rooms_16_48/movingai_rooms_16_48_4conn_distinct_samecomp_seed2031_S_bc0d49a0bfe4.json"
+    },
+    {
+      "scenario_id": "S_cdf48744f338",
+      "map_source": "movingai",
+      "map_id": "rooms_16_48",
+      "map_width": 48,
+      "map_height": 48,
+      "agent_a_start": [
+        28,
+        26
+      ],
+      "agent_b_start": [
+        27,
+        35
+      ],
+      "start_seed": 2032,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "d678bade128354e1d47949bdb46ef7672d76b932d33023ff59fa129014baea2c",
+      "relative_path": "movingai/rooms_16_48/movingai_rooms_16_48_4conn_distinct_samecomp_seed2032_S_cdf48744f338.json"
+    },
+    {
+      "scenario_id": "S_481a3e97098d",
+      "map_source": "movingai",
+      "map_id": "rooms_16_48",
+      "map_width": 48,
+      "map_height": 48,
+      "agent_a_start": [
+        9,
+        9
+      ],
+      "agent_b_start": [
+        40,
+        33
+      ],
+      "start_seed": 2033,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "d678bade128354e1d47949bdb46ef7672d76b932d33023ff59fa129014baea2c",
+      "relative_path": "movingai/rooms_16_48/movingai_rooms_16_48_4conn_distinct_samecomp_seed2033_S_481a3e97098d.json"
+    },
+    {
+      "scenario_id": "S_e120192ac17f",
+      "map_source": "movingai",
+      "map_id": "rooms_16_48",
+      "map_width": 48,
+      "map_height": 48,
+      "agent_a_start": [
+        21,
+        5
+      ],
+      "agent_b_start": [
+        36,
+        3
+      ],
+      "start_seed": 2034,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "d678bade128354e1d47949bdb46ef7672d76b932d33023ff59fa129014baea2c",
+      "relative_path": "movingai/rooms_16_48/movingai_rooms_16_48_4conn_distinct_samecomp_seed2034_S_e120192ac17f.json"
+    },
+    {
+      "scenario_id": "S_187c805ba220",
+      "map_source": "movingai",
+      "map_id": "rooms_16_48",
+      "map_width": 48,
+      "map_height": 48,
+      "agent_a_start": [
+        2,
+        8
+      ],
+      "agent_b_start": [
+        22,
+        27
+      ],
+      "start_seed": 2035,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "d678bade128354e1d47949bdb46ef7672d76b932d33023ff59fa129014baea2c",
+      "relative_path": "movingai/rooms_16_48/movingai_rooms_16_48_4conn_distinct_samecomp_seed2035_S_187c805ba220.json"
+    },
+    {
       "scenario_id": "S_d821928e6782",
       "map_source": "movingai",
       "map_id": "rooms_32_64",
@@ -601,6 +1728,167 @@
       "relative_path": "movingai/rooms_32_64/movingai_rooms_32_64_4conn_distinct_samecomp_seed2028_S_317299a3bc40.json"
     },
     {
+      "scenario_id": "S_d4e2148365c6",
+      "map_source": "movingai",
+      "map_id": "rooms_32_64",
+      "map_width": 64,
+      "map_height": 64,
+      "agent_a_start": [
+        63,
+        3
+      ],
+      "agent_b_start": [
+        34,
+        29
+      ],
+      "start_seed": 2029,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "d43315ac937f203177d46778f2ec02d80a3d38f3db623d1e790e5c5f8ab6aec7",
+      "relative_path": "movingai/rooms_32_64/movingai_rooms_32_64_4conn_distinct_samecomp_seed2029_S_d4e2148365c6.json"
+    },
+    {
+      "scenario_id": "S_f85d11d7b45f",
+      "map_source": "movingai",
+      "map_id": "rooms_32_64",
+      "map_width": 64,
+      "map_height": 64,
+      "agent_a_start": [
+        11,
+        20
+      ],
+      "agent_b_start": [
+        8,
+        14
+      ],
+      "start_seed": 2030,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "d43315ac937f203177d46778f2ec02d80a3d38f3db623d1e790e5c5f8ab6aec7",
+      "relative_path": "movingai/rooms_32_64/movingai_rooms_32_64_4conn_distinct_samecomp_seed2030_S_f85d11d7b45f.json"
+    },
+    {
+      "scenario_id": "S_7d579c4655f9",
+      "map_source": "movingai",
+      "map_id": "rooms_32_64",
+      "map_width": 64,
+      "map_height": 64,
+      "agent_a_start": [
+        20,
+        28
+      ],
+      "agent_b_start": [
+        14,
+        44
+      ],
+      "start_seed": 2031,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "d43315ac937f203177d46778f2ec02d80a3d38f3db623d1e790e5c5f8ab6aec7",
+      "relative_path": "movingai/rooms_32_64/movingai_rooms_32_64_4conn_distinct_samecomp_seed2031_S_7d579c4655f9.json"
+    },
+    {
+      "scenario_id": "S_cf60dda3dce5",
+      "map_source": "movingai",
+      "map_id": "rooms_32_64",
+      "map_width": 64,
+      "map_height": 64,
+      "agent_a_start": [
+        49,
+        47
+      ],
+      "agent_b_start": [
+        15,
+        36
+      ],
+      "start_seed": 2032,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "d43315ac937f203177d46778f2ec02d80a3d38f3db623d1e790e5c5f8ab6aec7",
+      "relative_path": "movingai/rooms_32_64/movingai_rooms_32_64_4conn_distinct_samecomp_seed2032_S_cf60dda3dce5.json"
+    },
+    {
+      "scenario_id": "S_954a10017629",
+      "map_source": "movingai",
+      "map_id": "rooms_32_64",
+      "map_width": 64,
+      "map_height": 64,
+      "agent_a_start": [
+        25,
+        4
+      ],
+      "agent_b_start": [
+        38,
+        54
+      ],
+      "start_seed": 2033,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "d43315ac937f203177d46778f2ec02d80a3d38f3db623d1e790e5c5f8ab6aec7",
+      "relative_path": "movingai/rooms_32_64/movingai_rooms_32_64_4conn_distinct_samecomp_seed2033_S_954a10017629.json"
+    },
+    {
+      "scenario_id": "S_943bf87421dc",
+      "map_source": "movingai",
+      "map_id": "rooms_32_64",
+      "map_width": 64,
+      "map_height": 64,
+      "agent_a_start": [
+        18,
+        1
+      ],
+      "agent_b_start": [
+        23,
+        39
+      ],
+      "start_seed": 2034,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "d43315ac937f203177d46778f2ec02d80a3d38f3db623d1e790e5c5f8ab6aec7",
+      "relative_path": "movingai/rooms_32_64/movingai_rooms_32_64_4conn_distinct_samecomp_seed2034_S_943bf87421dc.json"
+    },
+    {
+      "scenario_id": "S_fe36655ae5be",
+      "map_source": "movingai",
+      "map_id": "rooms_32_64",
+      "map_width": 64,
+      "map_height": 64,
+      "agent_a_start": [
+        37,
+        12
+      ],
+      "agent_b_start": [
+        29,
+        27
+      ],
+      "start_seed": 2035,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "d43315ac937f203177d46778f2ec02d80a3d38f3db623d1e790e5c5f8ab6aec7",
+      "relative_path": "movingai/rooms_32_64/movingai_rooms_32_64_4conn_distinct_samecomp_seed2035_S_fe36655ae5be.json"
+    },
+    {
       "scenario_id": "S_a8beecb68372",
       "map_source": "movingai",
       "map_id": "rooms_8_32",
@@ -668,6 +1956,167 @@
       "sampling_policy": "uniform_component_then_uniform_cells",
       "map_fingerprint": "a6e08f9c3b6742c4055c41dfcd8c9253196b66a2d6f6ebfd625e606d4f95863c",
       "relative_path": "movingai/rooms_8_32/movingai_rooms_8_32_4conn_distinct_samecomp_seed2028_S_b972110706f4.json"
+    },
+    {
+      "scenario_id": "S_88da41839ada",
+      "map_source": "movingai",
+      "map_id": "rooms_8_32",
+      "map_width": 32,
+      "map_height": 32,
+      "agent_a_start": [
+        25,
+        22
+      ],
+      "agent_b_start": [
+        19,
+        10
+      ],
+      "start_seed": 2029,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "a6e08f9c3b6742c4055c41dfcd8c9253196b66a2d6f6ebfd625e606d4f95863c",
+      "relative_path": "movingai/rooms_8_32/movingai_rooms_8_32_4conn_distinct_samecomp_seed2029_S_88da41839ada.json"
+    },
+    {
+      "scenario_id": "S_f08cd75fb0f2",
+      "map_source": "movingai",
+      "map_id": "rooms_8_32",
+      "map_width": 32,
+      "map_height": 32,
+      "agent_a_start": [
+        1,
+        28
+      ],
+      "agent_b_start": [
+        1,
+        5
+      ],
+      "start_seed": 2030,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "a6e08f9c3b6742c4055c41dfcd8c9253196b66a2d6f6ebfd625e606d4f95863c",
+      "relative_path": "movingai/rooms_8_32/movingai_rooms_8_32_4conn_distinct_samecomp_seed2030_S_f08cd75fb0f2.json"
+    },
+    {
+      "scenario_id": "S_4422170d34ac",
+      "map_source": "movingai",
+      "map_id": "rooms_8_32",
+      "map_width": 32,
+      "map_height": 32,
+      "agent_a_start": [
+        11,
+        18
+      ],
+      "agent_b_start": [
+        13,
+        27
+      ],
+      "start_seed": 2031,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "a6e08f9c3b6742c4055c41dfcd8c9253196b66a2d6f6ebfd625e606d4f95863c",
+      "relative_path": "movingai/rooms_8_32/movingai_rooms_8_32_4conn_distinct_samecomp_seed2031_S_4422170d34ac.json"
+    },
+    {
+      "scenario_id": "S_ed057b8f391e",
+      "map_source": "movingai",
+      "map_id": "rooms_8_32",
+      "map_width": 32,
+      "map_height": 32,
+      "agent_a_start": [
+        20,
+        13
+      ],
+      "agent_b_start": [
+        21,
+        3
+      ],
+      "start_seed": 2032,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "a6e08f9c3b6742c4055c41dfcd8c9253196b66a2d6f6ebfd625e606d4f95863c",
+      "relative_path": "movingai/rooms_8_32/movingai_rooms_8_32_4conn_distinct_samecomp_seed2032_S_ed057b8f391e.json"
+    },
+    {
+      "scenario_id": "S_80d78facbade",
+      "map_source": "movingai",
+      "map_id": "rooms_8_32",
+      "map_width": 32,
+      "map_height": 32,
+      "agent_a_start": [
+        5,
+        13
+      ],
+      "agent_b_start": [
+        29,
+        17
+      ],
+      "start_seed": 2033,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "a6e08f9c3b6742c4055c41dfcd8c9253196b66a2d6f6ebfd625e606d4f95863c",
+      "relative_path": "movingai/rooms_8_32/movingai_rooms_8_32_4conn_distinct_samecomp_seed2033_S_80d78facbade.json"
+    },
+    {
+      "scenario_id": "S_13f43698ee0b",
+      "map_source": "movingai",
+      "map_id": "rooms_8_32",
+      "map_width": 32,
+      "map_height": 32,
+      "agent_a_start": [
+        2,
+        5
+      ],
+      "agent_b_start": [
+        18,
+        4
+      ],
+      "start_seed": 2034,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "a6e08f9c3b6742c4055c41dfcd8c9253196b66a2d6f6ebfd625e606d4f95863c",
+      "relative_path": "movingai/rooms_8_32/movingai_rooms_8_32_4conn_distinct_samecomp_seed2034_S_13f43698ee0b.json"
+    },
+    {
+      "scenario_id": "S_b6b62c836426",
+      "map_source": "movingai",
+      "map_id": "rooms_8_32",
+      "map_width": 32,
+      "map_height": 32,
+      "agent_a_start": [
+        12,
+        10
+      ],
+      "agent_b_start": [
+        17,
+        13
+      ],
+      "start_seed": 2035,
+      "map_seed": null,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "a6e08f9c3b6742c4055c41dfcd8c9253196b66a2d6f6ebfd625e606d4f95863c",
+      "relative_path": "movingai/rooms_8_32/movingai_rooms_8_32_4conn_distinct_samecomp_seed2035_S_b6b62c836426.json"
     },
     {
       "scenario_id": "S_98686f47eee1",

@@ -1,4 +1,4 @@
-# Simulation Architecture — Optimized Core
+# Simulation Architecture
 
 ## 1. Module responsibilities
 
@@ -15,7 +15,7 @@
 | `experiments/experiment_config.py` | Load and validate experiment JSON | Execute the simulation |
 | `experiments/scenario_manager.py` | Store reusable map/start conditions | Store individual run histories |
 | `experiments/run_manager.py` | Store unique run folders and maintain the experiment index | Overwrite an earlier run |
-| `visualization/trajectory_visualizer.py` | Optional live debugging view only | Export GIF or load completed histories |
+| `visualization/trajectory_visualizer.py` | Optional live debugging view | Export GIF or load completed histories |
 | `algorithms/` | Implement policies using only `AgentObservation` | Access environment or peer state |
 
 ## 2. Runtime data flow
@@ -51,16 +51,24 @@ Policy A selects action      Policy B selects action
          Rendezvous/termination check
                     |
                     v
-          StepRecord (one step)
-                    |
-                    v
-       SimulationRecorder (streaming)
+          SimulationRecorder (streaming)
                     |
                     v
      Unique result folder + index update
 ```
 
-## 3. Observation isolation and snapshot performance
+## 3. Policy implementations
+
+- `algorithms/dfs.py`: original left/right-priority online DFS with a parent stack.
+- `algorithms/bfs.py`: left/right-priority online BFS with known-map shortest-path navigation.
+- `algorithms/greedy_frontier.py`: nearest reachable known-frontier navigation; no DFS stack.
+- `algorithms/shortest_backtracking_dfs.py`: Scheme-C DFS. It first shortest-path navigates to a pending ancestor branch, then falls back to the nearest reachable global frontier when the active stack has no pending branch.
+- `algorithms/random_walk.py`: random selection among known-free neighbors.
+- `algorithms/god_bfs.py`: centralized full-map oracle; this is an upper-bound reference, not a private-map policy.
+
+All normal exploration policies receive only their own `AgentObservation`. The simulator creates two separate policy instances and collects both actions before either agent moves.
+
+## 4. Observation isolation and snapshot performance
 
 `AgentObservation` is a frozen public record. Its collection fields are read-only sequence/set views bounded by the observation step. The views reference append-only internal histories and filter by first-observed/first-visited step, so a policy retaining an older observation cannot see future cells or visits.
 
@@ -70,11 +78,15 @@ Built-in policies use:
 - `has_visited(position)` for O(1) historical-visit lookup;
 - `known_map` only when a defensive full dictionary copy is explicitly required.
 
-Iterating the complete `known_cells`, `visited_cells`, `visit_counts`, or `trajectory` view materializes/sorts data lazily. The simulator does not do this on every step.
+Iterating the complete `known_cells`, `visited_cells`, `visit_counts`, or `trajectory` view materializes/sorts data lazily. This is a programming-level information boundary for project policies, not a security sandbox against arbitrary Python code.
 
-This is a programming-level information boundary for project policies, not a security sandbox against arbitrary Python code.
+## 5. Known-map path planning
 
-## 4. Synchronous step contract
+`algorithms/directional_search.py` contains shared relative-direction, neighbor, frontier, and BFS path helpers. Paths for normal exploration policies traverse only cells already known to be `FREE` in that agent's private observation. New observations increment the private map version and invalidate affected path caches.
+
+The greedy frontier policy chooses the nearest reachable known frontier. The Scheme-C DFS uses the same known-map BFS capability only after local DFS branches are exhausted; its active DFS stack remains the first target source.
+
+## 6. Synchronous step contract
 
 `Simulator.step()` performs one complete joint round:
 
@@ -88,16 +100,10 @@ This is a programming-level information boundary for project policies, not a sec
 
 No policy receives the peer's position, peer memory, or the ground-truth map.
 
-## 5. BFS navigation cache
-
-BFS uses a reverse-BFS distance field from the current queue target. The field is cached while the target and private-map version remain unchanged. Each next movement chooses the first direction-priority neighbor whose distance decreases by one. When new cells are observed, the private-map version changes and the cache is discarded. This preserves shortest-path navigation and the configured direction-priority tie rule while avoiding repeated full path searches on an unchanged known map.
-
-## 6. Result persistence
+## 7. Result persistence
 
 Each execution receives a unique run ID and is stored as:
 
 `<root>/<algorithm-pair>/<map-id>/<experiment-name>/<run-id>/`
 
-A repeated run with identical scientific conditions is retained as another run, not overwritten. The JSON/CSV index is incrementally updated at run creation and completion. `rebuild_index()` is reserved for manual moves/deletions or recovery after index damage.
-
-The run folder contains `experiment_metadata.json`, `config_snapshot.json`, `map_snapshot.map`, `steps.jsonl`, `trajectory.csv`, and `summary.json`. The step JSONL schema remains compatible with DualAgentViewer.
+A repeated run is retained as another run, not overwritten. The run folder contains `experiment_metadata.json`, `config_snapshot.json`, `map_snapshot.map`, `steps.jsonl`, `trajectory.csv`, and `summary.json`. The JSON/CSV index is incrementally updated. `rebuild_index()` is reserved for manual moves/deletions or recovery after index damage.
