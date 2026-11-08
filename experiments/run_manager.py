@@ -1,7 +1,7 @@
 """Structured experiment-result storage and fast searchable indexing.
 
 Result layout:
-    <root>/<algorithm_pair>/<map_id>/<experiment_name>/<run_id>/
+    <root>/<algorithm_pair>/<heading_pair>/<map_id>/<experiment_name>/<run_id>/
 
 Every execution gets a unique run directory, including repeated runs with
 identical scientific conditions. This prevents a repeated seed/configuration
@@ -22,13 +22,16 @@ from typing import Any, Iterator
 from algorithms.names import algorithm_result_label
 
 
-EXPERIMENT_SCHEMA_VERSION = 4
+EXPERIMENT_SCHEMA_VERSION = 5
 _INDEX_JSON_NAME = "experiment_index.json"
 _INDEX_CSV_NAME = "experiment_index.csv"
 _INDEX_FIELDS = [
     "run_id",
     "experiment_name",
     "algorithm_pair",
+    "heading_pair",
+    "agent_a_heading",
+    "agent_b_heading",
     "algorithm_a",
     "algorithm_b",
     "algorithm_a_config",
@@ -105,6 +108,12 @@ def _algorithm_label(name: Any, config: Any) -> str:
     return _safe_component(algorithm_result_label(str(name or "unknown"), handedness))
 
 
+def _initial_heading(config: Any) -> str:
+    """Return the configured compass heading, defaulting like ExperimentConfig."""
+    value = config.get("initial_heading", "up") if isinstance(config, dict) else "up"
+    return _safe_component(str(value or "up").strip().lower(), "up", max_length=16)
+
+
 class SimulationRunManager:
     """Create unique run folders and maintain a compact index for retrieval."""
 
@@ -159,6 +168,9 @@ class SimulationRunManager:
             payload.get("algorithm_b"), payload.get("algorithm_b_config")
         )
         algorithm_pair = _safe_component(f"{algorithm_a}__{algorithm_b}")
+        heading_a = _initial_heading(payload.get("algorithm_a_config"))
+        heading_b = _initial_heading(payload.get("algorithm_b_config"))
+        heading_pair = _safe_component(f"{heading_a}_{heading_b}", "up_up")
 
         conditions = payload.get("experiment_conditions")
         if not isinstance(conditions, dict) or not conditions:
@@ -169,7 +181,7 @@ class SimulationRunManager:
         seed_label = f"_seed{seed}" if seed is not None else "_noseed"
         run_id = f"run_{_timestamp_component()}{seed_label}_{secrets.token_hex(3)}"
         result_directory = (
-            self.root_directory / algorithm_pair / map_id / experiment_name / run_id
+            self.root_directory / algorithm_pair / heading_pair / map_id / experiment_name / run_id
         )
         result_directory.mkdir(parents=True, exist_ok=False)
 
@@ -178,6 +190,9 @@ class SimulationRunManager:
             "run_id": run_id,
             "experiment_name": experiment_name,
             "algorithm_pair": algorithm_pair,
+            "heading_pair": heading_pair,
+            "agent_a_heading": heading_a,
+            "agent_b_heading": heading_b,
             "condition_fingerprint": fingerprint,
             "experiment_conditions": conditions,
             "status": "running",

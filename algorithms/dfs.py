@@ -19,14 +19,12 @@ class DepthFirstExplorationPolicy(BaseAlgorithm):
     """Frontier-aware online DFS with an explicit parent stack.
 
     A left-handed instance uses Left > Forward > Right for new branches;
-    a right-handed instance uses Right > Forward > Left. The back direction
-    is not considered a new branch: when no unvisited branch exists, DFS
-    physically returns to the parent recorded in its stack.
+    a right-handed instance uses Right > Forward > Left. The back direction is checked last for an undiscovered branch. When
+    no unvisited branch exists, DFS physically returns to its recorded parent.
 
     The local frontier is a known-FREE, not-yet-discovered neighbor. These
     cells are preferred over backtracking. The exact relative direction
-    order is preserved; at the root, where no parent exists, the backward
-    direction is the final fourth candidate.
+    order is preserved; the backward direction is the final fourth candidate.
     """
 
     name = "dfs"

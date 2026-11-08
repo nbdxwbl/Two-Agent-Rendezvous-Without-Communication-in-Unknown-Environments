@@ -106,6 +106,11 @@ No policy receives the peer's position, peer memory, or the ground-truth map. Di
 
 Each execution receives a unique run ID and is stored as:
 
-`<root>/<algorithm-pair>/<map-id>/<experiment-name>/<run-id>/`
+`<root>/<algorithm-pair>/<heading-pair>/<map-id>/<experiment-name>/<run-id>/`
 
 A repeated run is retained as another run, not overwritten. The run folder contains `experiment_metadata.json`, `config_snapshot.json`, `map_snapshot.map`, `steps.jsonl`, `trajectory.csv`, and `summary.json`. The JSON/CSV index is incrementally updated. `rebuild_index()` is reserved for manual moves/deletions or recovery after index damage.
+
+
+## cut_short_dfs
+
+`cut_short_dfs` is an independent policy extending `cut_dfs`. It reserves a shortest route to an unpruned known-free exit before the new pocket is masked, follows that route once, and then resumes the inherited shortest-backtracking exploration. The reserved route uses only the agent's private known-free map.

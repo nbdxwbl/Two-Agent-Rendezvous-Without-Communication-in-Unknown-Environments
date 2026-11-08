@@ -42,9 +42,13 @@ class SimulationRecorder:
         *,
         config_snapshot: dict[str, Any] | None = None,
         flush_every_steps: int = 256,
+        save_trajectory_csv: bool = True,
     ) -> None:
         if isinstance(flush_every_steps, bool) or not isinstance(flush_every_steps, int) or flush_every_steps <= 0:
             raise ValueError("flush_every_steps must be a positive integer.")
+        if not isinstance(save_trajectory_csv, bool):
+            raise ValueError("save_trajectory_csv must be boolean")
+        self.save_trajectory_csv = save_trajectory_csv
         self.run_manager = run_manager
         self.config_snapshot = config_snapshot
         self.flush_every_steps = flush_every_steps
@@ -76,7 +80,7 @@ class SimulationRecorder:
             {
                 "map_snapshot": "map_snapshot.map",
                 "step_log": "steps.jsonl",
-                "trajectory": "trajectory.csv",
+                "trajectory": "trajectory.csv" if self.save_trajectory_csv else None,
                 "config_snapshot": "config_snapshot.json" if self.config_snapshot is not None else None,
             },
         )
@@ -84,13 +88,14 @@ class SimulationRecorder:
         self._steps_handle = (self.run_directory / "steps.jsonl").open(
             "w", encoding="utf-8", newline="\n"
         )
-        self._trajectory_handle = (self.run_directory / "trajectory.csv").open(
-            "w", encoding="utf-8-sig", newline=""
-        )
-        self._trajectory_writer = csv.DictWriter(
-            self._trajectory_handle, fieldnames=_TRAJECTORY_FIELDS
-        )
-        self._trajectory_writer.writeheader()
+        if self.save_trajectory_csv:
+            self._trajectory_handle = (self.run_directory / "trajectory.csv").open(
+                "w", encoding="utf-8-sig", newline=""
+            )
+            self._trajectory_writer = csv.DictWriter(
+                self._trajectory_handle, fieldnames=_TRAJECTORY_FIELDS
+            )
+            self._trajectory_writer.writeheader()
         self._started = True
         return self.run_directory
 
@@ -119,13 +124,13 @@ class SimulationRecorder:
         if self._finalized:
             raise RuntimeError("Cannot append to a finalized run.")
         assert self._steps_handle is not None
-        assert self._trajectory_writer is not None
 
         payload = json.dumps(
             record.to_dict(), ensure_ascii=False, separators=(",", ":")
         )
         self._steps_handle.write(payload + "\n")
-        self._trajectory_writer.writerow(self._trajectory_row(record))
+        if self._trajectory_writer is not None:
+            self._trajectory_writer.writerow(self._trajectory_row(record))
         self._steps_written += 1
 
         if self._steps_written % self.flush_every_steps == 0:

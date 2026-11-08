@@ -33,3 +33,8 @@
 ## 结果诊断
 
 `cut_dfs` 的最终 `pruned_cell_count`、`prune_events` 等运行期计数写入 `algorithm_a_runtime_config` / `algorithm_b_runtime_config`，批量 CSV 同步记录剪枝格数和事件数。
+
+
+## cut_short_dfs
+
+This variant combines strict enclosed-region pruning with a one-time shortest-path evacuation. Before committing newly detected pruned cells, it finds the nearest reachable unpruned exit using BFS over the agent's own known-FREE cells. It follows the reserved route once, then resumes cut_dfs / shortest-backtracking behavior. The original `cut_dfs` implementation remains unchanged.

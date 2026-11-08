@@ -74,7 +74,8 @@ def test_named_experiment_save_search_and_stream_records(tmp_path):
 
     assert result_directory.parent.name == "crossing-smoke-test"
     assert result_directory.parent.parent.name == "open_5x3"
-    assert result_directory.parent.parent.parent.name == "test_right__test_left"
+    assert result_directory.parent.parent.parent.name == "up_up"
+    assert result_directory.parent.parent.parent.parent.name == "test_right__test_left"
     assert (result_directory / "steps.jsonl").read_text(encoding="utf-8").count("\n") == 2
 
 

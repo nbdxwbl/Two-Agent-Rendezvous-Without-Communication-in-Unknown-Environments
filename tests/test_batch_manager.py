@@ -9,7 +9,12 @@ ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT
 sys.path.insert(0, str(ROOT))
 
-from tools.batch_experiment_manager import expand_cases, load_json, row_from_result
+from tools.batch_experiment_manager import (
+    build_summary_filename,
+    expand_cases,
+    load_json,
+    row_from_result,
+)
 from tools.deduplicate_results import _summary_file_info, manage_batch_summaries
 
 
@@ -35,6 +40,31 @@ def test_example_batch_expands_to_90_cases():
     assert cases[0]['map']['map_name'] == 'maze_corridor1_32.map'
     assert cases[-1]['simulation']['algorithm_seed'] == 2035
     assert cases[0]['visualization']['mode'] == 'headless'
+
+
+def test_batch_summary_filename_uses_final_experiment_parameters():
+    case = {
+        "map": {"source": "movingai", "category": "maze", "map_name": "maze_corridor1_32.map"},
+        "scenario": {"start_seed": 2026},
+        "simulation": {"algorithm_seed": 2026, "max_steps": "2n"},
+        "algorithms": {
+            "agent_a": {"name": "dfs", "handedness": "right", "initial_heading": "up"},
+            "agent_b": {"name": "dfs", "handedness": "left", "initial_heading": "down"},
+        },
+    }
+    filename = build_summary_filename(
+        [case], timestamp="20261108_120000_000000", batch_fingerprint="1234567890abcdef"
+    )
+    assert filename.startswith("batch_dfs_R_vs_dfs_L_up_down_maze_corridor1_32_ss2026_as2026_steps2n_1cases_")
+    assert filename.endswith("_12345678.csv")
+
+    changed = json.loads(json.dumps(case))
+    changed["algorithms"]["agent_b"]["initial_heading"] = "up"
+    changed_filename = build_summary_filename(
+        [changed], timestamp="20261108_120000_000000", batch_fingerprint="abcdef1234567890"
+    )
+    assert "up_up" in changed_filename
+    assert changed_filename != filename
 
 
 def test_summary_row_has_steps_over_2n(tmp_path):

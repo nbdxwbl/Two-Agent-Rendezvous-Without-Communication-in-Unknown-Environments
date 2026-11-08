@@ -21,22 +21,25 @@ results/experiments/
 ├── experiment_index.json
 ├── experiment_index.csv
 └── <algorithm_A>__<algorithm_B>/
-    └── <map_id>/
-        └── <experiment_name>/
-            └── run_<timestamp>_seed<seed>_<token>/
-                ├── experiment_metadata.json
-                ├── config_snapshot.json
-                ├── map_snapshot.map
-                ├── steps.jsonl
-                ├── trajectory.csv
-                └── summary.json
+    └── <heading_A>_<heading_B>/
+        └── <map_id>/
+            └── <experiment_name>/
+                └── run_<timestamp>_seed<seed>_<token>/
+                    ├── experiment_metadata.json
+                    ├── config_snapshot.json
+                    ├── map_snapshot.map
+                    ├── steps.jsonl
+                    ├── trajectory.csv
+                    └── summary.json
 ```
+
+The heading pair is stored in A/B order (for example, `up_down` means A starts facing up and B starts facing down).
 
 Each run is unique. Identical scientific conditions share a `condition_fingerprint`, but do not share or overwrite a run folder. This allows repeated trials and repeated seeds to be retained independently.
 
 ## 4. Index and retrieval
 
-`experiment_index.csv` is intended for Excel filtering and comparison. `experiment_index.json` is intended for programmatic use. Index fields include algorithm pair, map, scenario, seeds, maximum steps, final status, step count, elapsed time, visit coverage, condition fingerprint, timestamps, and relative run path.
+`experiment_index.csv` is intended for Excel filtering and comparison. `experiment_index.json` is intended for programmatic use. Index fields include algorithm pair, A/B heading pair, map, scenario, seeds, maximum steps, final status, step count, elapsed time, visit coverage, condition fingerprint, timestamps, and relative run path.
 
 ```python
 from experiments.run_manager import SimulationRunManager

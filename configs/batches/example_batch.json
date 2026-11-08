@@ -78,12 +78,11 @@
   ],
   "algorithm_pairs": [
     {
-      "name": "dfs_L_vs_dfs_L",
       "agent_a": {
-        "name": "cut_dfs", "handedness": "right", "initial_heading": "up"
+        "name": "dfs", "handedness": "right", "initial_heading": "up"
       },
       "agent_b": {
-        "name": "cut_dfs", "handedness": "left", "initial_heading": "up"
+        "name": "dfs", "handedness": "left", "initial_heading": "up"
       }
     }
   ],

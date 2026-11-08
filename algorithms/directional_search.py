@@ -264,16 +264,17 @@ def known_map_bfs_tree(
     distance: dict[Position, int] = {start: 0}
     order: list[Position] = []
     neighbor_order = relative_action_order(heading, handedness)
+    deltas = tuple(ACTION_DELTAS[action] for action in neighbor_order)
+    known_state = observation.known_state
 
     while queue:
         current = queue.popleft()
         order.append(current)
-        for action in neighbor_order:
-            dx, dy = ACTION_DELTAS[action]
+        for dx, dy in deltas:
             neighbor = (current[0] + dx, current[1] + dy)
             if neighbor in parent:
                 continue
-            if observation.known_state(neighbor) is not CellState.FREE:
+            if known_state(neighbor) is not CellState.FREE:
                 continue
             parent[neighbor] = current
             distance[neighbor] = distance[current] + 1

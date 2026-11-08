@@ -147,6 +147,9 @@ class CutDFS(ShortestBacktrackingDFS):
                 components.append(component)
         return components
 
+    def _before_pruning(self, observation, newly_pruned):
+        pass
+
     def _update_pruning(self, observation: AgentObservation) -> bool:
         signature = (len(observation.trajectory), observation.known_map_version)
         if signature == self._last_scan_signature:
@@ -160,6 +163,7 @@ class CutDFS(ShortestBacktrackingDFS):
         if not newly_pruned:
             return False
 
+        self._before_pruning(observation, newly_pruned)
         self._pruned_cells.update(newly_pruned)
         self._prune_events += 1
         self._last_pruned_region_size = len(newly_pruned)

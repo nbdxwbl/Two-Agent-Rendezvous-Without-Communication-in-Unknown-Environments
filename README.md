@@ -38,4 +38,18 @@ Single-run profiles are in `configs/experiments/`; batch profiles are in `config
 
 ## Results
 
-`results/experiments/<algorithm_pair>/<map>/<experiment>/<run_id>/` stores each run independently. Batch CSV summaries are written to `results/batch_summaries/`.
+`results/experiments/<algorithm_pair>/<heading_pair>/<map>/<experiment>/<run_id>/` stores each run independently, separating A/B initial-heading combinations. Batch CSV summaries are written to `results/batch_summaries/` with filenames generated from the expanded experiment parameters.
+
+- `cut_short_dfs_L / cut_short_dfs_R`: strict enclosed-region pruning with shortest known-map evacuation, followed by shortest-backtracking DFS.
+
+## Corner
+
+新增 `corner` 策略、单次配置 `configs/experiments/corner_dual_left_right.json` 和批次配置 `configs/batches/corner_comparison.json`。行为、运行命令和结果目录见 `configs/README_CONFIG_CN.md` 的 Corner 章节。
+
+新增 `corner_pro`、批量参数自动命名和可选精简结果。详见 configs/README_CONFIG_CN.md 的 corner_pro 章节。
+
+## chat 与 corner_pro 正式命名
+
+`conner_pro` 更正为 `corner_pro`，旧名称仍可输入。新增 `chat`：最多256轮快速探索，之后认证完整私有地图并汇向共同右下角；不读取对方信息。理论条件、配置、171项测试与471次实验的完整结果见 `docs/chat.md`。当前有限预算实验尚未全面优于corner_pro。
+
+运行：`python -m examples.run_experiment --config configs/experiments/chat_dual.json`；轻量批次：`python -m tools.batch_experiment_manager --config configs/batches/chat_comparison.json`。

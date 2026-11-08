@@ -2,6 +2,13 @@
 from __future__ import annotations
 
 _ALIASES = {
+    "conner_pro": "corner_pro",
+    "conner_pro_left": "corner_pro",
+    "conner_pro_right": "corner_pro",
+    "corner_pro_left": "corner_pro",
+    "corner_pro_right": "corner_pro",
+    "corner_left": "corner",
+    "corner_right": "corner",
     "dfs_left": "dfs",
     "dfs_right": "dfs",
     "bfs_left": "bfs",
@@ -15,6 +22,8 @@ _ALIASES = {
     "short_dfs_right": "short_dfs",
     "cut_dfs_left": "cut_dfs",
     "cut_dfs_right": "cut_dfs",
+    "cut_short_dfs_left": "cut_short_dfs",
+    "cut_short_dfs_right": "cut_short_dfs",
     "dfs_shortest": "short_dfs",
     "dfs_shortest_backtracking": "short_dfs",
     "dfs_shortest_left": "short_dfs",
@@ -29,29 +38,27 @@ _ALIASES = {
 
 CANONICAL_ALGORITHMS = {
     "dfs", "bfs", "greedy", "short_dfs", "god", "random",
-    "demo", "wait", "cut_dfs",
+    "demo", "wait", "cut_dfs", "cut_short_dfs", "corner", "corner_pro", "chat",
 }
 
 
 def canonical_algorithm_name(name: str) -> str:
-    """Normalize legacy/verbose names to the project's short identifiers."""
     value = str(name).strip().lower()
     return _ALIASES.get(value, value)
 
 
 def handedness_from_alias(name: str) -> str | None:
-    """Infer handedness only for recognized algorithm aliases, not arbitrary names."""
     value = str(name).strip().lower()
     if value in {
         "dfs_left", "bfs_left", "greedy_left", "greedy_frontier_left",
         "short_dfs_left", "dfs_shortest_left", "dfs_shortest_backtracking_left",
-        "cut_dfs_left",
+        "cut_dfs_left", "cut_short_dfs_left", "corner_left", "corner_pro_left", "conner_pro_left",
     }:
         return "left"
     if value in {
         "dfs_right", "bfs_right", "greedy_right", "greedy_frontier_right",
         "short_dfs_right", "dfs_shortest_right", "dfs_shortest_backtracking_right",
-        "cut_dfs_right",
+        "cut_dfs_right", "cut_short_dfs_right", "corner_right", "corner_pro_right", "conner_pro_right",
     }:
         return "right"
     return None
@@ -62,13 +69,10 @@ def supported_algorithm_names() -> set[str]:
 
 
 def algorithm_result_label(name: str, handedness: str | None = None) -> str:
-    """Return the short result label, including uppercase left/right suffix."""
     raw = str(name).strip().lower()
     base = canonical_algorithm_name(raw)
     hand = (handedness or handedness_from_alias(raw) or "").strip().lower()
     if base.endswith(("_l", "_r")):
         return f"{base[:-2]}_{base[-1].upper()}"
     suffix = {"left": "L", "right": "R"}.get(hand)
-    if suffix:
-        return f"{base}_{suffix}"
-    return base
+    return f"{base}_{suffix}" if suffix else base

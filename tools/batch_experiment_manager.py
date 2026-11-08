@@ -53,10 +53,10 @@ def fingerprint(value: Any) -> str:
     return hashlib.sha256(canonical_json(value).encode("utf-8")).hexdigest()
 
 
-def safe_name(value: str) -> str:
+def safe_name(value: str, max_length: int = 80) -> str:
     value = re.sub(r"[^\w.-]+", "_", str(value).strip(), flags=re.UNICODE)
     value = re.sub(r"_+", "_", value).strip("._-")
-    return value[:80] or "batch"
+    return value[:max_length] or "batch"
 
 
 def deep_merge(base: dict[str, Any], patch: dict[str, Any]) -> dict[str, Any]:
@@ -124,7 +124,7 @@ def expand_cases(batch: dict[str, Any], base_config: dict[str, Any]) -> list[dic
             config["algorithms"] = copy.deepcopy(pair_patch)
             if pair_item.get("overrides"):
                 config = deep_merge(config, pair_item["overrides"])
-            case_labels.append(str(pair_item.get("name") or "algorithm_pair"))
+            case_labels.append("algorithm_pair")
 
         if seed_item is not None:
             if isinstance(seed_item, int) and not isinstance(seed_item, bool):
@@ -145,6 +145,13 @@ def expand_cases(batch: dict[str, Any], base_config: dict[str, Any]) -> list[dic
                 config = deep_merge(config, seed_item["overrides"])
             case_labels.append(str(seed_item.get("name") or f"s{seed_item.get('start_seed', 'na')}_a{seed_item.get('algorithm_seed', 'na')}"))
 
+        def policy_label(spec):
+            label = algorithm_result_label(spec['name'], spec.get('handedness')) + '_' + str(spec.get('initial_heading', 'up'))
+            if str(spec['name']).lower() == 'chat':
+                label += '_s' + str(spec.get('scout_steps', 256))
+            return label
+        pair_label = '__'.join(policy_label(config['algorithms'][agent]) for agent in ('agent_a', 'agent_b'))
+        case_labels = [pair_label if label == 'algorithm_pair' else label for label in case_labels]
         config["experiment_name"] = safe_name("_".join(case_labels) or f"case_{len(cases) + 1}")
         # Validate the final single-run configuration with the project's own validator.
         from experiments.experiment_config import ExperimentConfig
@@ -240,6 +247,108 @@ def _stable_result_signature(rows: list[dict[str, Any]]) -> str:
     return fingerprint(stable_rows)
 
 
+def _unique_values(values: list[Any]) -> list[Any]:
+    """Return distinct values in first-seen order, including JSON-safe nulls."""
+    result: list[Any] = []
+    seen: set[str] = set()
+    for value in values:
+        key = canonical_json(value)
+        if key not in seen:
+            seen.add(key)
+            result.append(value)
+    return result
+
+
+def _policy_pair_label(config: dict[str, Any]) -> str:
+    algorithms = config.get("algorithms", {})
+    labels = []
+    for agent in ("agent_a", "agent_b"):
+        spec = algorithms.get(agent, {})
+        name = str(spec.get("name", "unknown"))
+        label = algorithm_result_label(name, spec.get("handedness"))
+        if name.strip().lower() == "chat":
+            label += f"_s{spec.get('scout_steps', 256)}"
+        labels.append(label)
+    return "_vs_".join(labels)
+
+
+def _heading_pair_label(config: dict[str, Any]) -> str:
+    algorithms = config.get("algorithms", {})
+    heading_a = str(algorithms.get("agent_a", {}).get("initial_heading", "up")).lower()
+    heading_b = str(algorithms.get("agent_b", {}).get("initial_heading", "up")).lower()
+    return f"{heading_a}_{heading_b}"
+
+
+def _map_label(config: dict[str, Any]) -> str:
+    map_cfg = config.get("map", {})
+    map_name = map_cfg.get("map_name") or map_cfg.get("name")
+    if map_name:
+        return Path(str(map_name)).stem
+    if map_cfg.get("width") and map_cfg.get("height"):
+        return f"generated_{map_cfg['width']}x{map_cfg['height']}"
+    return str(map_cfg.get("source") or "map")
+
+
+def _seed_range(values: list[Any]) -> str:
+    non_null = [value for value in _unique_values(values) if value is not None]
+    if not non_null:
+        return "na"
+    if len(non_null) == 1:
+        return str(non_null[0])
+    if all(isinstance(value, int) and not isinstance(value, bool) for value in non_null):
+        ordered = sorted(non_null)
+        if ordered == list(range(ordered[0], ordered[-1] + 1)):
+            return f"{ordered[0]}-{ordered[-1]}"
+    return f"{len(non_null)}values"
+
+
+def build_summary_filename(
+    cases: list[dict[str, Any]], *, timestamp: str, batch_fingerprint: str
+) -> str:
+    """Build a readable CSV filename from the final, merged experiment cases.
+
+    The fingerprint keeps the name unique for every complete parameter matrix;
+    the readable tokens make the most important comparison dimensions visible
+    without opening the summary file.
+    """
+    algorithm_pairs = _unique_values([_policy_pair_label(case) for case in cases])
+    heading_pairs = _unique_values([_heading_pair_label(case) for case in cases])
+    maps = _unique_values([_map_label(case) for case in cases])
+
+    def compact(values: list[Any], multiple_label: str, *, limit: int = 2) -> str:
+        if len(values) == 1:
+            return safe_name(str(values[0]), max_length=48)
+        if len(values) <= limit:
+            return "_vs_".join(safe_name(str(value), max_length=32) for value in values)
+        return f"{len(values)}{multiple_label}"
+
+    start_seeds = _seed_range([
+        _get_nested(case, "scenario", "start_seed", default=None) for case in cases
+    ])
+    algorithm_seeds = _seed_range([
+        _get_nested(case, "simulation", "algorithm_seed", default=None) for case in cases
+    ])
+    step_limits = _unique_values([
+        _get_nested(case, "simulation", "max_steps", default="2n") for case in cases
+    ])
+    step_label = compact(step_limits, "step_limits", limit=1)
+    if len(step_limits) == 1:
+        step_label = safe_name(str(step_limits[0]), max_length=24)
+
+    parts = [
+        "batch",
+        compact(algorithm_pairs, "algorithm_pairs"),
+        compact(heading_pairs, "heading_pairs"),
+        compact(maps, "maps"),
+        f"ss{start_seeds}",
+        f"as{algorithm_seeds}",
+        f"steps{step_label}",
+        f"{len(cases)}cases",
+    ]
+    readable_prefix = safe_name("_".join(parts), max_length=132)
+    return f"{readable_prefix}_{timestamp}_{batch_fingerprint[:8]}.csv"
+
+
 def write_summary(path: Path, rows: list[dict[str, Any]]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(path.suffix + ".tmp")
@@ -264,8 +373,10 @@ def run_batch(batch_config_path: str | Path) -> Path:
     summary_root.mkdir(parents=True, exist_ok=True)
     batch_started = utc_now()
     batch_fingerprint = fingerprint(sorted(canonical_json(case) for case in cases))
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-    output = summary_root / f"batch_{batch_name}_{timestamp}_{batch_fingerprint[:8]}.csv"
+    timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%f")
+    output = summary_root / build_summary_filename(
+        cases, timestamp=timestamp, batch_fingerprint=batch_fingerprint
+    )
     rows: list[dict[str, Any]] = []
     failed = 0
     print("\n========== BATCH EXPERIMENT MANAGER ==========")

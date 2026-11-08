@@ -4,6 +4,8 @@
 
 A small, sequential batch launcher that reuses `examples.run_experiment.run_from_config`. It does not alter simulation algorithms or the single-run recorder. It creates one summary CSV per batch under `results/batch_summaries/`. The same CSV is opened at batch start and receives one row after each completed case; after the batch ends, its status and finish time are finalized in place.
 
+The CSV filename is generated from the fully expanded experiment cases. Its readable parts identify the algorithm pair(s), A/B initial-heading pair(s), map set, start-seed and algorithm-seed ranges, step limit(s), and case count; a timestamp and parameter fingerprint distinguish individual batch executions. The output remains a CSV file.
+
 ## Commands
 
 ```powershell

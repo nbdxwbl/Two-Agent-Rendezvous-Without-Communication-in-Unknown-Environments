@@ -28,7 +28,7 @@ results/experiments/*
 !results/experiments/.gitkeep
 results/tmp/*
 !results/tmp/.gitkeep
-results/raw/
+results/batch_summaries
 
 # Local IDE state
 .idea/
