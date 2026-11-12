@@ -19,10 +19,7 @@ from algorithms.dfs import DepthFirstExplorationPolicy
 from algorithms.greedy_frontier import GreedyFrontierExplorationPolicy
 from algorithms.shortest_backtracking_dfs import ShortestBacktrackingDFS
 from algorithms.cut_dfs import CutDFS
-from algorithms.cut_short_dfs import CutShortDFS
 from algorithms.corner import Corner
-from algorithms.corner_pro import CornerPro
-from algorithms.chat import Chat
 from algorithms.wait import WaitPolicy
 from algorithms.names import canonical_algorithm_name, handedness_from_alias
 from algorithms.random_walk import RandomWalkPolicy
@@ -157,8 +154,6 @@ def _make_policy(
     name = canonical_algorithm_name(raw_name)
     handedness = spec.get("handedness") or handedness_from_alias(raw_name) or "left"
 
-    if name == "chat":
-        return Chat(handedness=str(handedness), initial_heading=spec.get("initial_heading", "up"), scout_steps=spec.get("scout_steps", 256))
     if name == "god":
         if god_planner is None or agent_id not in {"A", "B"}:
             raise ValueError("god is a paired oracle: configure it for both agents.")
@@ -198,14 +193,14 @@ def _make_policy(
             handedness=str(handedness),
             initial_heading=str(spec.get("initial_heading", "up")),
         )
-    if name in {"cut_short_dfs", "corner", "corner_pro"}:
-        return ({"corner": Corner, "corner_pro": CornerPro, "cut_short_dfs": CutShortDFS}[name])(
+    if name == "corner":
+        return Corner(
             handedness=str(handedness),
             initial_heading=str(spec.get("initial_heading", "up")),
         )
     raise ValueError(
         f"Unsupported algorithm {raw_name!r}. Available short names: "
-        "dfs, bfs, greedy, short_dfs, cut_dfs, cut_short_dfs, corner, god, random, demo, wait."
+        "dfs, bfs, greedy, short_dfs, cut_dfs, corner, god, random, demo, wait."
     )
 
 

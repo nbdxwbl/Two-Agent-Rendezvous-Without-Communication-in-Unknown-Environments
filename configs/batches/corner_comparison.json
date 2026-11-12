@@ -1,5 +1,5 @@
 {
-  "batch_name": "corner_vs_cut_short_dfs",
+  "batch_name": "corner_vs_cut_dfs",
   "base_config": "configs/experiments/corner_dual_left_right.json",
   "summary_root_dir": "results/batch_summaries",
   "maps": [
@@ -31,11 +31,11 @@
   "algorithm_pairs": [
     {
       "agent_a": {
-        "name": "cut_short_dfs",
+        "name": "cut_dfs",
         "handedness": "left"
       },
       "agent_b": {
-        "name": "cut_short_dfs",
+        "name": "cut_dfs",
         "handedness": "right"
       }
     },

@@ -100,18 +100,12 @@ class ExperimentConfig:
             if heading not in _ALLOWED_HEADINGS:
                 raise ValueError(f"algorithms.{agent}.initial_heading must be one of {sorted(_ALLOWED_HEADINGS)}.")
             canonical_name = canonical_algorithm_name(name)
-            if canonical_name in {"bfs", "dfs", "greedy", "short_dfs", "cut_dfs", "cut_short_dfs", "corner", "corner_pro", "chat"}:
+            if canonical_name in {"bfs", "dfs", "greedy", "short_dfs", "cut_dfs", "corner"}:
                 handedness = spec.get("handedness")
                 if handedness is not None and handedness not in {"left", "right"}:
                     raise ValueError(f"algorithms.{agent}.handedness must be 'left' or 'right'.")
             if canonical_name == "demo" and str(spec.get("action", "")).lower() not in {"up", "right", "down", "left", "wait"}:
                 raise ValueError(f"algorithms.{agent}.action must be up, right, down, left, or wait for demo.")
-
-        chat_specs = [spec for spec in algorithms.values() if canonical_algorithm_name(str(spec.get('name', ''))) == 'chat']
-        for spec in chat_specs:
-            value = spec.get('scout_steps', 256)
-            if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-                raise ValueError('chat.scout_steps must be a non-negative integer')
         god_a = canonical_algorithm_name(str(algorithms["agent_a"]["name"])) == "god"
         god_b = canonical_algorithm_name(str(algorithms["agent_b"]["name"])) == "god"
         if god_a != god_b:

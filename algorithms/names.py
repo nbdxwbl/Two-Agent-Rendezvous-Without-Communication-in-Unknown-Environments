@@ -2,11 +2,6 @@
 from __future__ import annotations
 
 _ALIASES = {
-    "conner_pro": "corner_pro",
-    "conner_pro_left": "corner_pro",
-    "conner_pro_right": "corner_pro",
-    "corner_pro_left": "corner_pro",
-    "corner_pro_right": "corner_pro",
     "corner_left": "corner",
     "corner_right": "corner",
     "dfs_left": "dfs",
@@ -22,8 +17,6 @@ _ALIASES = {
     "short_dfs_right": "short_dfs",
     "cut_dfs_left": "cut_dfs",
     "cut_dfs_right": "cut_dfs",
-    "cut_short_dfs_left": "cut_short_dfs",
-    "cut_short_dfs_right": "cut_short_dfs",
     "dfs_shortest": "short_dfs",
     "dfs_shortest_backtracking": "short_dfs",
     "dfs_shortest_left": "short_dfs",
@@ -38,7 +31,7 @@ _ALIASES = {
 
 CANONICAL_ALGORITHMS = {
     "dfs", "bfs", "greedy", "short_dfs", "god", "random",
-    "demo", "wait", "cut_dfs", "cut_short_dfs", "corner", "corner_pro", "chat",
+    "demo", "wait", "cut_dfs", "corner",
 }
 
 
@@ -52,13 +45,13 @@ def handedness_from_alias(name: str) -> str | None:
     if value in {
         "dfs_left", "bfs_left", "greedy_left", "greedy_frontier_left",
         "short_dfs_left", "dfs_shortest_left", "dfs_shortest_backtracking_left",
-        "cut_dfs_left", "cut_short_dfs_left", "corner_left", "corner_pro_left", "conner_pro_left",
+        "cut_dfs_left", "corner_left",
     }:
         return "left"
     if value in {
         "dfs_right", "bfs_right", "greedy_right", "greedy_frontier_right",
         "short_dfs_right", "dfs_shortest_right", "dfs_shortest_backtracking_right",
-        "cut_dfs_right", "cut_short_dfs_right", "corner_right", "corner_pro_right", "conner_pro_right",
+        "cut_dfs_right", "corner_right",
     }:
         return "right"
     return None

@@ -1,9 +1,9 @@
 from types import SimpleNamespace
-from algorithms.cut_short_dfs import CutShortDFS
+from algorithms.cut_dfs import CutDFS
 from simulation.records import CellState, Action
 
 def test_evacuation_updates_heading():
-    p=CutShortDFS()
+    p=CutDFS()
     p._update_pruning=lambda observation: False
     p._evacuation_path=[(0,0),(1,0)]
     p._evacuation_target=(1,0)
@@ -12,7 +12,7 @@ def test_evacuation_updates_heading():
     assert p._heading==Action.RIGHT
 
 def test_evacuation_excludes_old_pruning():
-    p=CutShortDFS()
+    p=CutDFS()
     p._pruned_cells={(1,0)}
     o=SimpleNamespace(position=(0,0),known_free_cells=((0,0),(1,0),(2,0),(3,0)))
     captured={}

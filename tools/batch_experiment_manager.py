@@ -147,8 +147,6 @@ def expand_cases(batch: dict[str, Any], base_config: dict[str, Any]) -> list[dic
 
         def policy_label(spec):
             label = algorithm_result_label(spec['name'], spec.get('handedness')) + '_' + str(spec.get('initial_heading', 'up'))
-            if str(spec['name']).lower() == 'chat':
-                label += '_s' + str(spec.get('scout_steps', 256))
             return label
         pair_label = '__'.join(policy_label(config['algorithms'][agent]) for agent in ('agent_a', 'agent_b'))
         case_labels = [pair_label if label == 'algorithm_pair' else label for label in case_labels]
@@ -266,8 +264,6 @@ def _policy_pair_label(config: dict[str, Any]) -> str:
         spec = algorithms.get(agent, {})
         name = str(spec.get("name", "unknown"))
         label = algorithm_result_label(name, spec.get("handedness"))
-        if name.strip().lower() == "chat":
-            label += f"_s{spec.get('scout_steps', 256)}"
         labels.append(label)
     return "_vs_".join(labels)
 

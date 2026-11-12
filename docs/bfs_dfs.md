@@ -1,40 +1,31 @@
 # 在线探索策略
 
-所有普通策略只接收本智能体的 `AgentObservation`，不得读取真实地图、环境对象或另一智能体状态。路径导航只经过已知 `FREE` 格。
+所有普通策略只接收本智能体的 `AgentObservation`，不得读取真实地图、环境对象或另一智能体状态。两个智能体的策略实例、已知地图和探索记录彼此独立。路径导航只能通过本智能体已知的 `FREE` 格。
 
 ## 原始 DFS：`dfs`
 
-维护私有 DFS 栈、父节点和已发现集合。左优先按 L-F-R，右优先按 R-F-L 选择新分支；无新分支时沿父节点逐格回退。作为原始基准保留。
-
-## BFS：`bfs`
-
-使用 FIFO 队列扩展已知节点，并通过已知地图最短路径前往队列目标。方向优先级只影响邻居发现顺序及等长路径平局。
-
-## 贪心前沿：`greedy`
-
-前沿点是已知 `FREE` 且邻接至少一个未知格的节点。每次选择当前可达的最近前沿点并用 BFS 导航；不维护 DFS 栈。
+维护私有 DFS 栈、父节点和已发现集合。左优先按 L-F-R，右优先按 R-F-L 选择新分支；无新分支时沿 DFS 父节点逐格回退。
 
 ## 最短回溯 DFS：`short_dfs`
 
-方案 C 的两层策略：先在 DFS 栈中选择最近的待探索祖先并最短路返回；栈内没有待探索分支时，再导航到最近可达全局前沿点。到达后恢复左右优先 DFS。
+保留 DFS 的分支管理和左右优先顺序。当无新分支时，先在 DFS 栈中寻找最近的待探索祖先节点；栈内没有待探索分支时，再寻找已知地图中最近的全局前沿节点。两种目标都用 BFS 在本智能体已知可通行图中计算最短路径。
 
-## 封闭区域剪枝 DFS：`cut_dfs`
+## 封闭区域剪枝与最短出口撤离 DFS：`cut_dfs`
 
-继承 `short_dfs`，增加严格封闭区域剪枝：
+最终 `cut_dfs` 是一个统一策略，包含三个机制：
 
-1. 将已知物理障碍/边界和自身完整活动轨迹作为局部虚拟边界。
-2. 将边界以外可达的未知/可通行位置作为洪水填充起点。
-3. 与外部不连通、且边界包含自身轨迹的内部连通分量判为封闭区域。
-4. 将内部坐标永久标记为 `PRUNED`，在本智能体的规划视图中按障碍处理。
-5. 轨迹边界本身保留可通行；不修改真实地图，也不影响另一智能体的私有地图。
+1. 保留 `short_dfs` 的 DFS 分支管理和已知图 BFS 最短回溯。
+2. 将自身活动轨迹、已知物理障碍和边界作为虚拟边界，通过 Flood Fill 识别与外部不连通、且边界包含自身轨迹的封闭区域；封闭区域在本智能体的规划视图中被标记为虚拟障碍，轨迹边界仍然可通行。
+3. 若存在可达的未剪枝出口，则在提交新剪枝区域前，在本智能体的原始已知 FREE 图中用 BFS 保留最短撤离路线；执行撤离后恢复剪枝与最短回溯 DFS。
 
-未知内部区域只有在被已知障碍与自身轨迹共同证明封闭后才会剪枝。该规则是严格剪枝，不提供重新激活机制。
+撤离路线只依赖该智能体自己已解锁的地图；不读取真实地图或另一智能体的信息。剪枝统计和撤离统计写入运行期配置及批量 CSV。
+
+## 角点保底策略：`corner`
+
+最终 `corner` 基于完整 `cut_dfs`。正常回溯时，它使用本智能体已知物理 FREE 图寻找最近的、已访问且仍有未探索分支的节点；返回路线可以通过已知自由但在剪枝视图中被屏蔽的格子，但待探索目标仍遵守剪枝规则。
+
+当基础探索首次返回 `WAIT` 时，`corner` 启动保底：从自身已知且从当前位置可达的 FREE 格中，选择 y 坐标最大、再选 x 坐标最大的格子，用 BFS 前往并等待。这个角点只是当前智能体已知范围中的可达目标，不是从真实地图获取的右下角。
 
 ## 结果诊断
 
-`cut_dfs` 的最终 `pruned_cell_count`、`prune_events` 等运行期计数写入 `algorithm_a_runtime_config` / `algorithm_b_runtime_config`，批量 CSV 同步记录剪枝格数和事件数。
-
-
-## cut_short_dfs
-
-This variant combines strict enclosed-region pruning with a one-time shortest-path evacuation. Before committing newly detected pruned cells, it finds the nearest reachable unpruned exit using BFS over the agent's own known-FREE cells. It follows the reserved route once, then resumes cut_dfs / shortest-backtracking behavior. The original `cut_dfs` implementation remains unchanged.
+`cut_dfs` 的 `pruned_cell_count`、`prune_events`、`evacuation_events`、`evacuation_moves` 等运行期计数写入 `algorithm_a_runtime_config` / `algorithm_b_runtime_config`，批量 CSV 同步记录剪枝和撤离指标。

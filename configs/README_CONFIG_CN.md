@@ -82,11 +82,8 @@ A、B 分别创建独立的算法实例。`name` 使用下表中的算法名称�
 |---|---|---|---|
 | `dfs` | 原始左右优先深度优先搜索 | 在自身已知地图中优先进入未访问邻格；左优先按 L-F-R、右优先按 R-F-L 选择分支；无新分支时沿 DFS 父节点回退 | `handedness`、`initial_heading` |
 | `short_dfs` | 最短回溯左右优先 DFS | 保留 DFS 分支顺序；回溯时先寻找 DFS 栈内待探索分支，否则寻找已知地图中的前沿节点，并用 BFS 规划已知可通行图上的最短路径 | `handedness`、`initial_heading` |
-| `cut_dfs` | 严格封闭区域剪枝 DFS | 在 `short_dfs` 基础上，结合自身活动轨迹、已知障碍和地图边界进行洪水填充；严格识别封闭区域并将内部格标记为虚拟剪枝格，保留闭环边界通行 | `handedness`、`initial_heading` |
-| `cut_short_dfs` | 封闭区域剪枝与最短出口撤离 DFS | 在 `cut_dfs` 基础上，封闭区域提交剪枝前先在自身已知可通行地图中用 BFS 规划最短出口路线；完成撤离后恢复最短回溯探索 | `handedness`、`initial_heading` |
-| `corner` | 封闭区域剪枝与角点导航 DFS | 在 `cut_short_dfs` 首次返回 `WAIT` 后，从自身已知且当前位置可达的自由格中选择最下行、再最右侧的格子；用 BFS 导航到目标后等待 | `handedness`、`initial_heading` |
-| `corner_pro` | 全局待探索分支最短回溯与角点后备 | 在 `corner` 基础上，回溯时在自身已知物理自由图中寻找最近的、已访问且仍有未探索分支的节点；路径可经过已知自由但被虚拟剪枝的格，找不到目标时使用继承的后备机制 | `handedness`、`initial_heading`；旧拼写 `conner_pro` 仍作为兼容别名读取 |
-| `chat` | 有界探索、完整地图认证与共同角点汇合 | 先执行 `corner_pro` 探索；达到 `scout_steps` 或探索阶段提前结束后，使用自身私有地图寻找前沿；确认所在连通区域已全部获知后，导航至按共同方向规则确定的最下行、最右侧格并等待 | `handedness`、`initial_heading`、`scout_steps`（默认 `256`） |
+| `cut_dfs` | 最短回溯 DFS + 严格封闭区域剪枝 + 最短出口撤离 | 继承 `short_dfs` 的已知图 BFS 最短回溯；用自身轨迹、已知障碍和边界洪水填充识别严格封闭区域；若存在可达的未剪枝出口，则在提交新剪枝前先用 BFS 计算最短撤离路线；完成撤离后恢复最短回溯探索 | `handedness`、`initial_heading` |
+| `corner` | 封闭区域剪枝 DFS + 全局待探索分支最短返回 + 右下角保底 | 继承 `cut_dfs` 的剪枝、最短出口撤离和最短回溯；回溯时在自身已知物理 FREE 图中寻找最近的、已访问且仍有待探索分支的节点，返回路线可经过已知 FREE 但在剪枝视图中被屏蔽的格子，待探索目标仍遵守剪枝规则；当探索首次返回 `WAIT` 时，在自身已知且当前可达的 FREE 格中选择最下行再最右侧的目标，用 BFS 前往后等待；不使用真实地图右下角或对方信息 | `handedness`、`initial_heading` |
 | `bfs` | 左右优先广度优先探索 | 使用 BFS 队列管理已发现节点，按左右偏好确定邻居顺序，并在自身已知地图上规划到待处理目标的路径 | `handedness`、`initial_heading` |
 | `greedy` | 贪心最近前沿搜索 | 在自身已知可通行图中选择距离最近的前沿格；到达目标或目标不再是前沿时重新规划 | `handedness`、`initial_heading` |
 | `random` | 随机游走基线 | 从当前局部观测中已知可通行的四邻格里均匀随机选择，允许重复访问；没有候选邻格时等待 | 无方向参数 |
@@ -96,7 +93,9 @@ A、B 分别创建独立的算法实例。`name` 使用下表中的算法名称�
 
 方向型算法的 `handedness` 为 `left` 或 `right`；`initial_heading` 为 `up`、`right`、`down` 或 `left`，默认值为 `up`。左右优先级相对于智能体当前朝向定义。`random`、`wait`、`demo` 和 `god` 不使用左右优先探索参数。
 
-算法结果目录使用算法短名称及手性后缀，例如 `dfs_R__dfs_L`。算法名称别名会被规范化为短名称；例如 `corner_pro_left` 会规范为 `corner_pro` 并根据手性记录，`conner_pro` 仅作为旧配置兼容别名。
+算法结果目录使用算法短名称及手性后缀，例如 `dfs_R__dfs_L`。算法名称别名会被规范化为短名；例如 `corner_left` 会规范为 `corner`，`cut_dfs_right` 会规范为 `cut_dfs`。
+
+两个智能体分别创建独立策略实例，只维护各自已解锁的地图、访问记录和剪枝状态；不共享位置、地图、轨迹或计划。算法中的 BFS 只使用对应智能体自己已知的地图。
 
 ### 2.4 `simulation`
 

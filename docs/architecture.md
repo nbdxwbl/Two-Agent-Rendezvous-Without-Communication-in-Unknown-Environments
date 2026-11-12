@@ -63,7 +63,8 @@ Policy A selects action      Policy B selects action
 - `algorithms/bfs.py`: left/right-priority online BFS with known-map shortest-path navigation.
 - `algorithms/greedy_frontier.py` (`greedy`): nearest reachable known-frontier navigation; no DFS stack.
 - `algorithms/shortest_backtracking_dfs.py` (`short_dfs`): Scheme-C shortest-path return to a pending ancestor, then nearest-frontier fallback.
-- `algorithms/cut_dfs.py` (`cut_dfs`): `short_dfs` plus strict flood-fill pruning of components enclosed by known obstacles and the agent's own trajectory.
+- `algorithms/cut_dfs.py` (`cut_dfs`): `short_dfs` plus strict flood-fill pruning and a shortest known-map evacuation route to an unpruned exit before newly enclosed cells are masked.
+- `algorithms/corner.py` (`corner`): the final `cut_dfs` policy plus shortest return to the nearest globally pending branch on the agent's private physical-free map; after exploration first returns `WAIT`, it navigates to the bottommost, then rightmost, reachable known-free cell and waits.
 - `algorithms/random_walk.py` (`random`): random selection among known-free neighbors.
 - `algorithms/wait.py` (`wait`): stationary baseline.
 - `algorithms/god_bfs.py` (`god`): centralized full-map oracle; this is an upper-bound reference, not a private-map policy.
@@ -110,7 +111,3 @@ Each execution receives a unique run ID and is stored as:
 
 A repeated run is retained as another run, not overwritten. The run folder contains `experiment_metadata.json`, `config_snapshot.json`, `map_snapshot.map`, `steps.jsonl`, `trajectory.csv`, and `summary.json`. The JSON/CSV index is incrementally updated. `rebuild_index()` is reserved for manual moves/deletions or recovery after index damage.
 
-
-## cut_short_dfs
-
-`cut_short_dfs` is an independent policy extending `cut_dfs`. It reserves a shortest route to an unpruned known-free exit before the new pocket is masked, follows that route once, and then resumes the inherited shortest-backtracking exploration. The reserved route uses only the agent's private known-free map.

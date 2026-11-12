@@ -1,11 +1,16 @@
-"""Private-map bottom-right fallback after cut_short_dfs first returns WAIT."""
-from algorithms.cut_short_dfs import CutShortDFS
-from algorithms.directional_search import known_map_bfs_tree, reconstruct_known_map_path, action_between
+"""Private-map corner fallback with global shortest return to pending branches."""
+from algorithms.cut_dfs import CutDFS
+from algorithms.directional_search import (
+    action_between,
+    known_map_bfs_tree,
+    reconstruct_known_map_path,
+)
 from simulation.records import Action, CellState
 
-class Corner(CutShortDFS):
-    name = 'corner'
-    VERSION = '1.0'
+
+class Corner(CutDFS):
+    name = "corner"
+    VERSION = "1.1"
 
     def reset(self, seed=None):
         super().reset(seed=seed)
@@ -19,6 +24,7 @@ class Corner(CutShortDFS):
         return self._corner_arrived
 
     def select_action(self, observation):
+        self._physical_observation = observation
         if not self._corner_active:
             action = super().select_action(observation)
             if action is not Action.WAIT:
@@ -28,7 +34,11 @@ class Corner(CutShortDFS):
             parent, _, order = known_map_bfs_tree(
                 observation, observation.position, self._heading, self.handedness)
             # Grid y increases downwards: bottommost row, then rightmost cell.
-            self._corner_target = max(order, key=lambda p: (p[1], p[0]))
+            eligible_targets = [p for p in order if p not in self._pruned_cells]
+            if not eligible_targets:
+                self._corner_arrived = True
+                return Action.WAIT
+            self._corner_target = max(eligible_targets, key=lambda p: (p[1], p[0]))
             self._corner_path = reconstruct_known_map_path(parent, self._corner_target)
         current = observation.position
         if current == self._corner_target:
@@ -49,10 +59,40 @@ class Corner(CutShortDFS):
         self._heading = action_between(current, path[1])
         return self._heading
 
+    def _select_backtrack_action(self, observation, current):
+        raw = self._physical_observation
+        parent, _, order = known_map_bfs_tree(
+            raw, current, self._heading, self.handedness)
+        # Exploration targets still honor pruning; transit uses physical FREE.
+        for target in order:
+            if (
+                target == current
+                or target in self._pruned_cells
+                or not raw.has_visited(target)
+            ):
+                continue
+            if not self._has_pending_known_branch(observation, target):
+                continue
+            path = reconstruct_known_map_path(parent, target)
+            self._start_route(target, "branch", path, raw)
+            return self._advance_route(observation)
+        return super()._select_backtrack_action(observation, current)
+
+    def _advance_route(self, observation):
+        if self._route_kind == "branch":
+            return super()._advance_route(self._physical_observation)
+        return super()._advance_route(observation)
+
     def get_config(self):
         config = super().get_config()
-        config.update(algorithm=self.name, version=self.VERSION,
-                      corner_active=self._corner_active, corner_target=self._corner_target,
-                      corner_arrived=self._corner_arrived,
-                      corner_rule='reachable_known_free_max_y_then_max_x_fixed_at_first_wait')
+        config.update(
+            algorithm=self.name,
+            version=self.VERSION,
+            backtracking="nearest_global_pending_branch",
+            return_navigation="private_physical_free_including_pruned_transit",
+            corner_active=self._corner_active,
+            corner_target=self._corner_target,
+            corner_arrived=self._corner_arrived,
+            corner_rule="reachable_known_free_max_y_then_max_x_fixed_at_first_wait",
+        )
         return config

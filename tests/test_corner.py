@@ -1,6 +1,6 @@
 from types import SimpleNamespace
 from algorithms.corner import Corner
-from algorithms.cut_short_dfs import CutShortDFS
+from algorithms.cut_dfs import CutDFS
 from algorithms.names import canonical_algorithm_name, algorithm_result_label
 from simulation.records import Action, CellState
 
@@ -13,7 +13,7 @@ def test_wait_triggers_shortest_reachable_corner_and_permanent_wait(monkeypatch)
     def wait(self,o):
         calls.append(o.position)
         return Action.WAIT
-    monkeypatch.setattr(CutShortDFS,'select_action',wait)
+    monkeypatch.setattr(CutDFS,'select_action',wait)
     p=Corner()
     assert p.select_action(obs((0,0)))==Action.DOWN
     assert p._corner_target==(1,2)
@@ -27,7 +27,7 @@ def test_wait_triggers_shortest_reachable_corner_and_permanent_wait(monkeypatch)
     assert not p._corner_active
 
 def test_no_trigger_while_base_moves(monkeypatch):
-    monkeypatch.setattr(CutShortDFS,'select_action',lambda self,o: Action.RIGHT)
+    monkeypatch.setattr(CutDFS,'select_action',lambda self,o: Action.RIGHT)
     p=Corner()
     assert p.select_action(obs((0,0)))==Action.RIGHT
     assert not p._corner_active
@@ -36,8 +36,8 @@ def test_corner_registered():
     assert canonical_algorithm_name('corner_left')=='corner'
     assert algorithm_result_label('corner','left')=='corner_L'
 
-def test_cut_short_scans_once(monkeypatch):
-    p=CutShortDFS();calls=[]
+def test_cut_scans_once(monkeypatch):
+    p=CutDFS();calls=[]
     monkeypatch.setattr(p,'_enclosed_components',lambda o: calls.append(1) or [])
     o=SimpleNamespace(trajectory=((0,0),),known_map_version=1)
     p._update_pruning(o);p._update_pruning(o)

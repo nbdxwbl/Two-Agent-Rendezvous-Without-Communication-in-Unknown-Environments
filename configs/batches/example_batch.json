@@ -79,10 +79,10 @@
   "algorithm_pairs": [
     {
       "agent_a": {
-        "name": "dfs", "handedness": "right", "initial_heading": "up"
+        "name": "greedy", "handedness": "right", "initial_heading": "up"
       },
       "agent_b": {
-        "name": "dfs", "handedness": "left", "initial_heading": "up"
+        "name": "greedy", "handedness": "left", "initial_heading": "down"
       }
     }
   ],
