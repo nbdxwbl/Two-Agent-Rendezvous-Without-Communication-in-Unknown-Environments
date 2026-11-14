@@ -1,5 +1,5 @@
 {
-  "batch_name": "dfs_L_vs_dfs_L_9maps_10seeds",
+  "batch_name": "explore_edge_R_vs_explore_edge_L_9maps_10seeds",
   "base_config": "configs/experiments/default_experiment.json",
   "summary_root_dir": "results/batch_summaries",
   "maps": [
@@ -79,10 +79,10 @@
   "algorithm_pairs": [
     {
       "agent_a": {
-        "name": "greedy", "handedness": "right", "initial_heading": "up"
+        "name": "edge", "handedness": "right", "initial_heading": "up"
       },
       "agent_b": {
-        "name": "greedy", "handedness": "left", "initial_heading": "down"
+        "name": "edge", "handedness": "left", "initial_heading": "down"
       }
     }
   ],

@@ -19,7 +19,8 @@ from algorithms.dfs import DepthFirstExplorationPolicy
 from algorithms.greedy_frontier import GreedyFrontierExplorationPolicy
 from algorithms.shortest_backtracking_dfs import ShortestBacktrackingDFS
 from algorithms.cut_dfs import CutDFS
-from algorithms.corner import Corner
+from algorithms.edge import Edge
+from algorithms.explore_edge import ExploreEdge
 from algorithms.wait import WaitPolicy
 from algorithms.names import canonical_algorithm_name, handedness_from_alias
 from algorithms.random_walk import RandomWalkPolicy
@@ -193,14 +194,19 @@ def _make_policy(
             handedness=str(handedness),
             initial_heading=str(spec.get("initial_heading", "up")),
         )
-    if name == "corner":
-        return Corner(
+    if name == "edge":
+        return Edge(
+            handedness=str(handedness),
+            initial_heading=str(spec.get("initial_heading", "up")),
+        )
+    if name == "explore_edge":
+        return ExploreEdge(
             handedness=str(handedness),
             initial_heading=str(spec.get("initial_heading", "up")),
         )
     raise ValueError(
         f"Unsupported algorithm {raw_name!r}. Available short names: "
-        "dfs, bfs, greedy, short_dfs, cut_dfs, corner, god, random, demo, wait."
+        "dfs, bfs, greedy, short_dfs, cut_dfs, edge, explore_edge, god, random, demo, wait."
     )
 
 

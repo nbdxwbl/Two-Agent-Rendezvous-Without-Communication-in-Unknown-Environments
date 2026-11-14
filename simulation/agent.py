@@ -145,13 +145,6 @@ class Agent:
             known_map_version=self._known_version,
         )
 
-    @property
-    def known_boundary_cells(self) -> set[Position]:
-        return {
-            position for position, state in self.known_map.items()
-            if state is CellState.BOUNDARY
-        }
-
     def statistics(self, total_free_cells: int) -> dict[str, int | float]:
         unique_visited = len(self.visited_cells)
         known_free = sum(state is CellState.FREE for state in self.known_map.values())
@@ -166,5 +159,4 @@ class Agent:
             "visited_cell_ratio": unique_visited / total_free_cells if total_free_cells else 0.0,
             "known_free_cells": known_free,
             "known_obstacle_cells": known_obstacles,
-            "known_boundary_markers": len(self.known_boundary_cells),
         }

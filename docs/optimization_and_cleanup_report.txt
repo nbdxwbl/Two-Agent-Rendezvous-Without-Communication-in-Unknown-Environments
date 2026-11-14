@@ -1,0 +1,536 @@
+双智能体汇合：性能优化与冗余文件审计
+日期：2026-11-14
+
+一、范围与结论
+基于上一轮 go_edge_fixed.zip（包含 edge 洪水填充修复），不是较早的 new_codes.zip。
+检查原包全部 388 个非目录条目：源码、导入、算法注册、配置、文档引用、测试及逐文件内容哈希。
+没有删除任何原有文件，也没有为提高通过率而删除、屏蔽或改写原有失败测试。
+未发现字节完全相同的重复文件。未被主入口引用不等于无用，独立工具、测试夹具和研究数据仍需保留。
+本清单覆盖提供的代码包，无法判断未提供的本地 results、虚拟环境或其他目录。
+
+二、实际优化
+1. algorithms/cut_dfs.py：外部洪水填充改用扁平 bytearray 和整数队列，减少坐标元组分配、哈希和函数调用。
+   仍是四邻接洪水；可见格、未知格、剪枝标签、连通分组和回溯策略均保持原语义。
+2. simulation/records.py：每份不可变 AgentObservation 按需缓存只读元组；增加 visited_cell_count，
+   避免只为计数而排序并生成完整访问格列表。known_map 仍每次返回独立字典，旧快照仍不暴露未来观测。
+   缓存生命周期跟随观测对象；若外部代码长期保留大量已读取的观测对象，会相应保留这些元组。
+3. algorithms/explore_edge.py：用单格成员判断代替候选选择过程中多次复制整个已探索区域集合。
+   前一时刻视野、已剪枝但物理可走格、左右优先及直行规则不变。
+4. algorithms/edge.py：外圈坐标到首次出现索引的映射缓存，避免每步线性查找整个巡游路线。
+   同一格的重复出现位置、左右反向巡游、BFS 接入策略不变。
+新增 tests/test_performance_regressions.py（3 项回归），tools/performance_check.py（可复现性能/行为比较工具）。
+其他原有文件内容均保持不变；不会把本次验证临时产生的 pytest 目录或缓存打入交付包。
+
+三、验证及测速
+原有全量测试：优化前 208 通过 / 13 失败；优化后同样 208 通过 / 同样 13 失败。
+新增 3 项测试通过，最终共 211 通过 / 13 失败，没有新增失败。
+250 组随机私有地图：整数洪水结果与独立坐标洪水参考实现一致，并检查连通分组。
+150 组随机完整仿真：5 类算法 × 30 个固定种子，每步动作、位置、观测记录、最终统计和算法诊断哈希逐项一致。
+10 个固定场景：5 类算法 × rooms_16_48 / random_low_32，两版本完整逐步记录和算法配置一致。
+测速使用同机 Python 3.12，7 轮交替版本顺序，取每个案例中位数；不启用 profiler。
+计时包括 Simulator 构造及运行，不包含地图文件读取、结果文件导出、绘图、摘要哈希计算。
+以下是本组固定场景的结果，不代表所有地图和批量输出流程都能获得相同加速。
+普通 DFS/BFS 没有稳定加速，短案例存在毫秒级噪声，表中也保留其变慢结果。
+
+算法 / 地图 / 原耗时秒 / 新耗时秒 / 原耗时÷新耗时
+ExploreEdge / rooms/rooms_16_48.map / 0.123324 / 0.079027 / 1.561x
+ExploreEdge / random/random_low_32.map / 0.163424 / 0.090415 / 1.808x
+Edge / rooms/rooms_16_48.map / 0.098927 / 0.060403 / 1.638x
+Edge / random/random_low_32.map / 0.173427 / 0.109817 / 1.579x
+CutDFS / rooms/rooms_16_48.map / 0.092004 / 0.062332 / 1.476x
+CutDFS / random/random_low_32.map / 0.157336 / 0.105106 / 1.497x
+DepthFirstExplorationPolicy / rooms/rooms_16_48.map / 0.009465 / 0.009698 / 0.976x
+DepthFirstExplorationPolicy / random/random_low_32.map / 0.009650 / 0.011539 / 0.836x
+BreadthFirstExplorationPolicy / rooms/rooms_16_48.map / 0.136101 / 0.137351 / 0.991x
+BreadthFirstExplorationPolicy / random/random_low_32.map / 0.063782 / 0.067096 / 0.951x
+
+复现（在项目根目录，两个版本分别解压至 old_project 与 new_project）：
+python new_project/tools/performance_check.py old_project before.json
+python new_project/tools/performance_check.py new_project after.json
+python new_project/tools/performance_check.py old_project random_before.json --random
+python new_project/tools/performance_check.py new_project random_after.json --random
+固定场景比较 trace、steps、status；随机结果 JSON 应完全一致。seconds 无须一致。
+若当前目录就是项目根目录，将 ROOT 参数设为 . 即可。
+
+四、建议删除的可再生文件
+所有 __pycache__/ 内共 114 个 .pyc 文件，未压缩合计 1,136,282 字节。
+删除后 Python 自动重建；原包还有对应源码的旧 Python 3.9/3.13 缓存及已退役算法缓存。删除缓存主要减少混乱和包体积，不会加快稳定运行，首次导入会重建缓存。
+可按以下目录整体清除（仅缓存目录）：
+- algorithms/__pycache__/
+- examples/__pycache__/
+- experiments/__pycache__/
+- maps/__pycache__/
+- maps/tests/__pycache__/
+- simulation/__pycache__/
+- tests/__pycache__/
+- tools/__pycache__/
+- visualization/__pycache__/
+
+五、旧 corner 系列：建议作为一组删除或移出当前项目
+证据：algorithms/names.py 不再注册 corner/explore_corner，algorithms/__init__.py 不导出它们，
+正常实验入口 _make_policy 不构造它们。旧配置仍引用已不支持的名称，导致“所有随附配置有效”的测试失败。
+但源码仍可被外部脚本直接导入；如果你还要复现旧 corner 实验，请归档整组，而不是认定这些文件没有历史价值。
+删除源码时必须同时处理旧测试，否则 pytest 收集会因 import 不存在而报错。
+- algorithms/corner.py：退役算法源码；仅旧算法及旧测试直接导入
+- algorithms/explore_corner.py：退役算法源码；仅旧算法及旧测试直接导入
+- configs/batches/corner_comparison.json：配置引用未注册算法，当前标准实验入口无法执行
+- configs/experiments/corner_dual_left_right.json：配置引用未注册算法，当前标准实验入口无法执行
+- configs/experiments/explore_corner_dual_left_right.json：配置引用未注册算法，当前标准实验入口无法执行
+- configs/experiments/explore_corner_random_low_32_seed2026.json：配置引用未注册算法，当前标准实验入口无法执行
+- configs/experiments/explore_corner_random_low_32_seed2028.json：配置引用未注册算法，当前标准实验入口无法执行
+- configs/experiments/explore_corner_rooms_16_48_seed2031.json：配置引用未注册算法，当前标准实验入口无法执行
+- docs/explore_corner_v1_2_validation.md：旧算法验证历史；不参与运行，按是否保留研究记录决定归档
+- docs/explore_corner_v1_3_validation.md：旧算法验证历史；不参与运行，按是否保留研究记录决定归档
+- docs/explore_corner_validation.md：旧算法验证历史；不参与运行，按是否保留研究记录决定归档
+- tests/test_corner.py：旧算法专项测试；现行 edge/explore_edge 已有对应测试，随旧源码一起处理
+- tests/test_corner_enhanced.py：旧算法专项测试；现行 edge/explore_edge 已有对应测试，随旧源码一起处理
+- tests/test_explore_corner.py：旧算法专项测试；现行 edge/explore_edge 已有对应测试，随旧源码一起处理
+
+六、可选清理，不能与无风险缓存删除混为一谈
+.idea/ 下 5 个文件：仅 IDE 项目设置、检查配置、工作区信息；不使用原 IDE 设置时可删除，
+若继续依赖该项目解释器或运行配置，请保留或备份。详见附录逐文件清单。
+以下历史文档不参与运行，可移到外部归档：
+- docs/edge_refactor_validation.md
+- docs/explore_edge_v1_2_history.md
+- docs/explore_edge_v1_3_history.md
+- docs/explore_edge_validation.md
+其中 edge_refactor_validation.md、explore_edge_validation.md 仍描述旧的 BOUNDARY 接入/无边界等待规则，
+不能用来解释当前洪水外圈机制。README.md 与 README_CN.md 链接 edge_refactor_validation.md，
+若删除需同步修复该链接；本次没有改这些说明，避免把性能优化与文档重写混在一起。
+edge_backtracking_parity_correction.md 记录仍有效的 CutDFS 回溯一致性，建议保留。
+
+七、过时断言：应局部修正，不应整文件删除
+下面是原有 13 项失败的逐项判定，优化前后相同：
+1. tests/test_audit_regressions.py::test_evacuation_excludes_old_pruning
+   测试要求已剪枝 FREE 不参与撤离，与当前“剪枝不等于物理墙”矛盾；且简化观测缺少当前逻辑需要的 known_state 等字段。
+   保留同文件中朝向更新测试，只重写这一项。
+2. tests/test_corner.py::test_corner_registered
+   已取消注册的算法；随旧 corner 系列处理。
+3. tests/test_corner.py::test_cut_scans_once
+   简化观测缺 visited_cells；若保留此通用测试需迁移并补齐夹具，不能通过改 CutDFS 来迎合它。
+4. tests/test_corner_enhanced.py::test_name_comes_from_final_parameters
+   旧 corner 命名/配置期望；随旧系列处理，当前 edge 已有对应测试。
+5. tests/test_cut_dfs_final.py::test_cut_dfs_is_registered_and_constructible_with_short_evacuation
+   post_pruning_evacuation 的预期字符串已过时，当前为 shortest_bfs_to_nearest_pending_dfs_ancestor。
+   本文件其他检查仍有效，不整删；别名与配置检查和 test_cut_dfs_integration.py 有重复，可合并后再删重复函数。
+6. tests/test_edge.py::test_edge_registered_and_old_corner_names_are_not_supported
+   注册检查有效；但最后要求旧模块文件已经不存在，而你还保留它们。整组清理旧系列后该部分才会满足。
+7. tests/test_edge.py::test_cut_scans_once
+   夹具缺 visited_cells；补齐即可，不能删除整个 edge 专项测试。
+8. tests/test_experiments.py::test_all_shipped_profiles_use_the_same_validated_schema
+   当前配置目录还混有无效旧 corner 配置；应清理旧配置，保留这个有用的校验。
+9. tests/test_explore_corner.py::test_explore_corner_is_a_separate_registered_policy
+   旧注册期望；随旧系列处理。
+10. tests/test_explore_corner.py::test_explore_corner_example_profile_passes_config_validation
+    旧算法配置不再支持；随旧系列处理。
+11. tests/test_explore_corner.py::test_uploaded_random_low_32_seed2026_replay_completes_in_111_steps
+    旧固定步号/路径期望；随旧系列归档。
+12. tests/test_explore_edge.py::test_uploaded_random_low_32_seed2026_replay_completes_in_111_steps
+    历史第 46/51 步朝向及 111 步轨迹断言已不匹配优化前代码；仿真仍成功。
+    应独立核对当前算法规则再更新该测试；其他局部规则、完整仿真测试需保留。
+13. tests/test_frontier_algorithms.py::test_cut_dfs_prunes_an_unknown_component_enclosed_by_own_trajectory
+    要求 PRUNED 的未知格被伪装成 OBSTACLE，与当前保留物理状态、单独提供 is_pruned 的模型矛盾。
+    应改为校验剪枝标签和探索资格，不整删该文件。
+
+八、明确建议保留
+- maps/benchmarks/movingai/source_archive/ 三份原始地图：虽 inactive，但 registry、来源和完整性校验仍引用它们；
+  它们是研究溯源资料，不是运行缓存，不能仅因不在默认批量实验中使用就删除。
+- maps/map_registry.json、maps/map_catalog.csv、configs/scenarios/ 下索引/元数据/场景：承担查找、复现或去重作用；
+  参数看起来相似、起始位置不同不等于重复。没有发现字节完全相同的重复文件。
+- maps/benchmarks/simple_test_maps/ 与 maps/tests/：功能夹具及地图模块测试，与 tests/ 目录不等价。
+- maps/generated/ 的 .map 和同名 .json：地图和元数据配套，不是重复格式。
+- algorithms/__init__.py 及各包 __init__.py：包结构/导出接口，不因代码短就删除。
+- tools/deduplicate_results.py、examples/search_scenarios.py 等独立工具：属于可用入口，不能用“主程序没导入”判为冗余。
+- 中英文 README、地图来源/许可文档：面向不同读者或保存来源，不是字节重复。
+
+九、原包逐文件清单
+分类含义：缓存可删 / 旧系列成组处理 / IDE 可选 / 历史文档可归档 / 保留或尚无充分冗余证据。
+仅列原包文件；本次新增测试、性能检查工具和本报告不在下表中。
+[保留/未证实冗余] .gitignore (492 B)
+[IDE 可选] .idea/Graduation_Design_Code_Practice.iml (347 B)
+[IDE 可选] .idea/inspectionProfiles/profiles_settings.xml (174 B)
+[IDE 可选] .idea/misc.xml (352 B)
+[IDE 可选] .idea/vcs.xml (185 B)
+[IDE 可选] .idea/workspace.xml (58174 B)
+[保留/未证实冗余] README.md (5295 B)
+[保留/未证实冗余] README_CN.md (5130 B)
+[保留/未证实冗余] algorithms/GO_PRUNING_DESIGN.md (3444 B)
+[保留/未证实冗余] algorithms/__init__.py (1007 B)
+[缓存可删] algorithms/__pycache__/__init__.cpython-313.pyc (1108 B)
+[缓存可删] algorithms/__pycache__/__init__.cpython-39.pyc (1086 B)
+[缓存可删] algorithms/__pycache__/base_algorithm.cpython-313.pyc (1889 B)
+[缓存可删] algorithms/__pycache__/base_algorithm.cpython-39.pyc (1761 B)
+[缓存可删] algorithms/__pycache__/bfs.cpython-313.pyc (11330 B)
+[缓存可删] algorithms/__pycache__/bfs.cpython-39.pyc (7321 B)
+[缓存可删] algorithms/__pycache__/chat.cpython-313.pyc (6957 B)
+[缓存可删] algorithms/__pycache__/conner_pro.cpython-313.pyc (2558 B)
+[缓存可删] algorithms/__pycache__/corner.cpython-313.pyc (5321 B)
+[缓存可删] algorithms/__pycache__/corner.cpython-39.pyc (3369 B)
+[缓存可删] algorithms/__pycache__/corner_pro.cpython-313.pyc (2558 B)
+[缓存可删] algorithms/__pycache__/cut_dfs.cpython-313.pyc (25073 B)
+[缓存可删] algorithms/__pycache__/cut_dfs.cpython-39.pyc (14570 B)
+[缓存可删] algorithms/__pycache__/cut_short_dfs.cpython-313.pyc (7462 B)
+[缓存可删] algorithms/__pycache__/dfs.cpython-313.pyc (13616 B)
+[缓存可删] algorithms/__pycache__/dfs.cpython-39.pyc (9308 B)
+[缓存可删] algorithms/__pycache__/directional_search.cpython-313.pyc (13642 B)
+[缓存可删] algorithms/__pycache__/directional_search.cpython-39.pyc (9060 B)
+[缓存可删] algorithms/__pycache__/edge.cpython-313.pyc (14527 B)
+[缓存可删] algorithms/__pycache__/explore_corner.cpython-313.pyc (15075 B)
+[缓存可删] algorithms/__pycache__/explore_corner.cpython-39.pyc (10221 B)
+[缓存可删] algorithms/__pycache__/explore_edge.cpython-313.pyc (15015 B)
+[缓存可删] algorithms/__pycache__/god_bfs.cpython-313.pyc (11401 B)
+[缓存可删] algorithms/__pycache__/god_bfs.cpython-39.pyc (7548 B)
+[缓存可删] algorithms/__pycache__/greedy_frontier.cpython-313.pyc (7664 B)
+[缓存可删] algorithms/__pycache__/greedy_frontier.cpython-39.pyc (4807 B)
+[缓存可删] algorithms/__pycache__/names.cpython-313.pyc (3188 B)
+[缓存可删] algorithms/__pycache__/names.cpython-39.pyc (2183 B)
+[缓存可删] algorithms/__pycache__/random_walk.cpython-313.pyc (3856 B)
+[缓存可删] algorithms/__pycache__/random_walk.cpython-39.pyc (3046 B)
+[缓存可删] algorithms/__pycache__/shortest_backtracking_dfs.cpython-313.pyc (10162 B)
+[缓存可删] algorithms/__pycache__/shortest_backtracking_dfs.cpython-39.pyc (6596 B)
+[缓存可删] algorithms/__pycache__/wait.cpython-313.pyc (1373 B)
+[缓存可删] algorithms/__pycache__/wait.cpython-39.pyc (1156 B)
+[保留/未证实冗余] algorithms/base_algorithm.py (1059 B)
+[保留/未证实冗余] algorithms/bfs.py (9785 B)
+[旧系列成组处理] algorithms/corner.py (3948 B)
+[保留/未证实冗余] algorithms/cut_dfs.py (22766 B)
+[保留/未证实冗余] algorithms/dfs.py (11687 B)
+[保留/未证实冗余] algorithms/directional_search.py (11509 B)
+[保留/未证实冗余] algorithms/edge.py (11717 B)
+[旧系列成组处理] algorithms/explore_corner.py (14265 B)
+[保留/未证实冗余] algorithms/explore_edge.py (14239 B)
+[保留/未证实冗余] algorithms/god_bfs.py (8537 B)
+[保留/未证实冗余] algorithms/greedy_frontier.py (6165 B)
+[保留/未证实冗余] algorithms/names.py (2442 B)
+[保留/未证实冗余] algorithms/random_walk.py (2468 B)
+[保留/未证实冗余] algorithms/shortest_backtracking_dfs.py (8760 B)
+[保留/未证实冗余] algorithms/wait.py (678 B)
+[保留/未证实冗余] configs/README.md (776 B)
+[保留/未证实冗余] configs/README_CONFIG_CN.md (13514 B)
+[保留/未证实冗余] configs/batches/README_CN.md (2223 B)
+[旧系列成组处理] configs/batches/corner_comparison.json (1695 B)
+[保留/未证实冗余] configs/batches/edge_comparison.json (1687 B)
+[保留/未证实冗余] configs/batches/example_batch.json (3352 B)
+[保留/未证实冗余] configs/experiments/README.md (606 B)
+[保留/未证实冗余] configs/experiments/README_CN.md (863 B)
+[保留/未证实冗余] configs/experiments/bfs_dual_left_right.json (971 B)
+[旧系列成组处理] configs/experiments/corner_dual_left_right.json (980 B)
+[保留/未证实冗余] configs/experiments/cut_dfs_dual_left_right.json (983 B)
+[保留/未证实冗余] configs/experiments/default_experiment.json (814 B)
+[保留/未证实冗余] configs/experiments/dfs_L_vs_wait.json (919 B)
+[保留/未证实冗余] configs/experiments/dfs_dual_left_right.json (971 B)
+[保留/未证实冗余] configs/experiments/dfs_shortest_backtracking_dual_left_right.json (989 B)
+[保留/未证实冗余] configs/experiments/edge_dual_left_right.json (974 B)
+[保留/未证实冗余] configs/experiments/eight_cell_ring_bfs_opposite_heading.json (905 B)
+[保留/未证实冗余] configs/experiments/eight_cell_ring_bfs_same_direction.json (901 B)
+[保留/未证实冗余] configs/experiments/eight_cell_ring_dfs_opposite_heading.json (905 B)
+[保留/未证实冗余] configs/experiments/eight_cell_ring_dfs_same_direction.json (901 B)
+[旧系列成组处理] configs/experiments/explore_corner_dual_left_right.json (1004 B)
+[旧系列成组处理] configs/experiments/explore_corner_random_low_32_seed2026.json (902 B)
+[旧系列成组处理] configs/experiments/explore_corner_random_low_32_seed2028.json (901 B)
+[旧系列成组处理] configs/experiments/explore_corner_rooms_16_48_seed2031.json (897 B)
+[保留/未证实冗余] configs/experiments/explore_edge_dual_left_right.json (998 B)
+[保留/未证实冗余] configs/experiments/explore_edge_random_low_32_seed2026.json (894 B)
+[保留/未证实冗余] configs/experiments/explore_edge_random_low_32_seed2028.json (893 B)
+[保留/未证实冗余] configs/experiments/explore_edge_rooms_16_48_seed2031.json (889 B)
+[保留/未证实冗余] configs/experiments/god_bfs_oracle.json (702 B)
+[保留/未证实冗余] configs/experiments/greedy_frontier_dual_left_right.json (980 B)
+[保留/未证实冗余] configs/scenarios/generated/demo_grid_9021d8267c07/generated_demo_grid_9021d8267c07_4conn_distinct_samecomp_noseed_S_328a84dd16f7.json (686 B)
+[保留/未证实冗余] configs/scenarios/generated/random_walk_demo_map_30c610eda0ba/generated_random_walk_demo_map_30c610eda0ba_4conn_distinct_samecomp_seed2026_S_099f2f3a1837.json (733 B)
+[保留/未证实冗余] configs/scenarios/movingai/maze_corridor1_32/movingai_maze_corridor1_32_4conn_distinct_samecomp_seed2026_S_3c621bea8cca.json (723 B)
+[保留/未证实冗余] configs/scenarios/movingai/maze_corridor1_32/movingai_maze_corridor1_32_4conn_distinct_samecomp_seed2027_S_646762e98a33.json (723 B)
+[保留/未证实冗余] configs/scenarios/movingai/maze_corridor1_32/movingai_maze_corridor1_32_4conn_distinct_samecomp_seed2028_S_71c9faa06964.json (723 B)
+[保留/未证实冗余] configs/scenarios/movingai/maze_corridor1_32/movingai_maze_corridor1_32_4conn_distinct_samecomp_seed2029_S_bd072113dda4.json (723 B)
+[保留/未证实冗余] configs/scenarios/movingai/maze_corridor1_32/movingai_maze_corridor1_32_4conn_distinct_samecomp_seed2030_S_fc3e85db14c0.json (723 B)
+[保留/未证实冗余] configs/scenarios/movingai/maze_corridor1_32/movingai_maze_corridor1_32_4conn_distinct_samecomp_seed2031_S_490dbb6f56cd.json (721 B)
+[保留/未证实冗余] configs/scenarios/movingai/maze_corridor1_32/movingai_maze_corridor1_32_4conn_distinct_samecomp_seed2032_S_799f1e54c5b5.json (724 B)
+[保留/未证实冗余] configs/scenarios/movingai/maze_corridor1_32/movingai_maze_corridor1_32_4conn_distinct_samecomp_seed2033_S_b2eb4256be8e.json (723 B)
+[保留/未证实冗余] configs/scenarios/movingai/maze_corridor1_32/movingai_maze_corridor1_32_4conn_distinct_samecomp_seed2034_S_6b447769a219.json (723 B)
+[保留/未证实冗余] configs/scenarios/movingai/maze_corridor1_32/movingai_maze_corridor1_32_4conn_distinct_samecomp_seed2035_S_a192163c028a.json (724 B)
+[保留/未证实冗余] configs/scenarios/movingai/maze_corridor2_48/movingai_maze_corridor2_48_4conn_distinct_samecomp_seed2026_S_61954e00fbbd.json (724 B)
+[保留/未证实冗余] configs/scenarios/movingai/maze_corridor2_48/movingai_maze_corridor2_48_4conn_distinct_samecomp_seed2027_S_f7b787e43b71.json (724 B)
+[保留/未证实冗余] configs/scenarios/movingai/maze_corridor2_48/movingai_maze_corridor2_48_4conn_distinct_samecomp_seed2028_S_8175743deb49.json (725 B)
+[保留/未证实冗余] configs/scenarios/movingai/maze_corridor2_48/movingai_maze_corridor2_48_4conn_distinct_samecomp_seed2029_S_c707e71581ff.json (725 B)
+[保留/未证实冗余] configs/scenarios/movingai/maze_corridor2_48/movingai_maze_corridor2_48_4conn_distinct_samecomp_seed2030_S_a78065544645.json (724 B)
+[保留/未证实冗余] configs/scenarios/movingai/maze_corridor2_48/movingai_maze_corridor2_48_4conn_distinct_samecomp_seed2031_S_7e7a92c63641.json (725 B)
+[保留/未证实冗余] configs/scenarios/movingai/maze_corridor2_48/movingai_maze_corridor2_48_4conn_distinct_samecomp_seed2032_S_00f0d6ce010f.json (725 B)
+[保留/未证实冗余] configs/scenarios/movingai/maze_corridor2_48/movingai_maze_corridor2_48_4conn_distinct_samecomp_seed2033_S_59057d65236b.json (725 B)
+[保留/未证实冗余] configs/scenarios/movingai/maze_corridor2_48/movingai_maze_corridor2_48_4conn_distinct_samecomp_seed2034_S_6b83769c9fe9.json (724 B)
+[保留/未证实冗余] configs/scenarios/movingai/maze_corridor2_48/movingai_maze_corridor2_48_4conn_distinct_samecomp_seed2035_S_da65ee158de3.json (724 B)
+[保留/未证实冗余] configs/scenarios/movingai/maze_corridor4_64/movingai_maze_corridor4_64_4conn_distinct_samecomp_seed2026_S_756878e95440.json (724 B)
+[保留/未证实冗余] configs/scenarios/movingai/maze_corridor4_64/movingai_maze_corridor4_64_4conn_distinct_samecomp_seed2027_S_3c84f2f7940f.json (723 B)
+[保留/未证实冗余] configs/scenarios/movingai/maze_corridor4_64/movingai_maze_corridor4_64_4conn_distinct_samecomp_seed2028_S_eabf8135f363.json (724 B)
+[保留/未证实冗余] configs/scenarios/movingai/maze_corridor4_64/movingai_maze_corridor4_64_4conn_distinct_samecomp_seed2029_S_e061cb8b524e.json (724 B)
+[保留/未证实冗余] configs/scenarios/movingai/maze_corridor4_64/movingai_maze_corridor4_64_4conn_distinct_samecomp_seed2030_S_7526ce24010a.json (724 B)
+[保留/未证实冗余] configs/scenarios/movingai/maze_corridor4_64/movingai_maze_corridor4_64_4conn_distinct_samecomp_seed2031_S_69e9cfd1cef7.json (725 B)
+[保留/未证实冗余] configs/scenarios/movingai/maze_corridor4_64/movingai_maze_corridor4_64_4conn_distinct_samecomp_seed2032_S_0218a7232f0c.json (724 B)
+[保留/未证实冗余] configs/scenarios/movingai/maze_corridor4_64/movingai_maze_corridor4_64_4conn_distinct_samecomp_seed2033_S_37ac1d60fd88.json (723 B)
+[保留/未证实冗余] configs/scenarios/movingai/maze_corridor4_64/movingai_maze_corridor4_64_4conn_distinct_samecomp_seed2034_S_5ef32e579829.json (725 B)
+[保留/未证实冗余] configs/scenarios/movingai/maze_corridor4_64/movingai_maze_corridor4_64_4conn_distinct_samecomp_seed2035_S_3451da39820c.json (724 B)
+[保留/未证实冗余] configs/scenarios/movingai/random_high_64/movingai_random_high_64_4conn_distinct_samecomp_seed2026_S_763d0c557d7f.json (721 B)
+[保留/未证实冗余] configs/scenarios/movingai/random_high_64/movingai_random_high_64_4conn_distinct_samecomp_seed2027_S_08afb5cea0bd.json (721 B)
+[保留/未证实冗余] configs/scenarios/movingai/random_high_64/movingai_random_high_64_4conn_distinct_samecomp_seed2028_S_f463a4373e5a.json (722 B)
+[保留/未证实冗余] configs/scenarios/movingai/random_high_64/movingai_random_high_64_4conn_distinct_samecomp_seed2029_S_9a9192134d5a.json (722 B)
+[保留/未证实冗余] configs/scenarios/movingai/random_high_64/movingai_random_high_64_4conn_distinct_samecomp_seed2030_S_812465010f2e.json (721 B)
+[保留/未证实冗余] configs/scenarios/movingai/random_high_64/movingai_random_high_64_4conn_distinct_samecomp_seed2031_S_239f0db50a70.json (722 B)
+[保留/未证实冗余] configs/scenarios/movingai/random_high_64/movingai_random_high_64_4conn_distinct_samecomp_seed2032_S_306dbdd405c6.json (722 B)
+[保留/未证实冗余] configs/scenarios/movingai/random_high_64/movingai_random_high_64_4conn_distinct_samecomp_seed2033_S_1d503a2ceefe.json (721 B)
+[保留/未证实冗余] configs/scenarios/movingai/random_high_64/movingai_random_high_64_4conn_distinct_samecomp_seed2034_S_26cbc3f945a1.json (722 B)
+[保留/未证实冗余] configs/scenarios/movingai/random_high_64/movingai_random_high_64_4conn_distinct_samecomp_seed2035_S_7f4463788b47.json (722 B)
+[保留/未证实冗余] configs/scenarios/movingai/random_low_32/movingai_random_low_32_4conn_distinct_samecomp_seed2026_S_e363e5fc66d1.json (717 B)
+[保留/未证实冗余] configs/scenarios/movingai/random_low_32/movingai_random_low_32_4conn_distinct_samecomp_seed2027_S_a05d4dc4ad51.json (715 B)
+[保留/未证实冗余] configs/scenarios/movingai/random_low_32/movingai_random_low_32_4conn_distinct_samecomp_seed2028_S_acfd8fa8c4c7.json (717 B)
+[保留/未证实冗余] configs/scenarios/movingai/random_low_32/movingai_random_low_32_4conn_distinct_samecomp_seed2029_S_4480373ef203.json (717 B)
+[保留/未证实冗余] configs/scenarios/movingai/random_low_32/movingai_random_low_32_4conn_distinct_samecomp_seed2030_S_d57f43844063.json (715 B)
+[保留/未证实冗余] configs/scenarios/movingai/random_low_32/movingai_random_low_32_4conn_distinct_samecomp_seed2031_S_cb0fdace4239.json (717 B)
+[保留/未证实冗余] configs/scenarios/movingai/random_low_32/movingai_random_low_32_4conn_distinct_samecomp_seed2032_S_288277dc9ddc.json (717 B)
+[保留/未证实冗余] configs/scenarios/movingai/random_low_32/movingai_random_low_32_4conn_distinct_samecomp_seed2033_S_2b850e43081b.json (716 B)
+[保留/未证实冗余] configs/scenarios/movingai/random_low_32/movingai_random_low_32_4conn_distinct_samecomp_seed2034_S_0e822ca7650c.json (717 B)
+[保留/未证实冗余] configs/scenarios/movingai/random_low_32/movingai_random_low_32_4conn_distinct_samecomp_seed2035_S_787277c9e7ea.json (716 B)
+[保留/未证实冗余] configs/scenarios/movingai/random_medium_48/movingai_random_medium_48_4conn_distinct_samecomp_seed2026_S_eb145a71925d.json (724 B)
+[保留/未证实冗余] configs/scenarios/movingai/random_medium_48/movingai_random_medium_48_4conn_distinct_samecomp_seed2027_S_b17d6321da19.json (723 B)
+[保留/未证实冗余] configs/scenarios/movingai/random_medium_48/movingai_random_medium_48_4conn_distinct_samecomp_seed2028_S_0dba12080a41.json (725 B)
+[保留/未证实冗余] configs/scenarios/movingai/random_medium_48/movingai_random_medium_48_4conn_distinct_samecomp_seed2029_S_293f689ab225.json (725 B)
+[保留/未证实冗余] configs/scenarios/movingai/random_medium_48/movingai_random_medium_48_4conn_distinct_samecomp_seed2030_S_b94bdaa78c13.json (723 B)
+[保留/未证实冗余] configs/scenarios/movingai/random_medium_48/movingai_random_medium_48_4conn_distinct_samecomp_seed2031_S_0bd39e08c9e5.json (725 B)
+[保留/未证实冗余] configs/scenarios/movingai/random_medium_48/movingai_random_medium_48_4conn_distinct_samecomp_seed2032_S_894e739b3096.json (724 B)
+[保留/未证实冗余] configs/scenarios/movingai/random_medium_48/movingai_random_medium_48_4conn_distinct_samecomp_seed2033_S_39762fa38342.json (724 B)
+[保留/未证实冗余] configs/scenarios/movingai/random_medium_48/movingai_random_medium_48_4conn_distinct_samecomp_seed2034_S_809672ef9423.json (723 B)
+[保留/未证实冗余] configs/scenarios/movingai/random_medium_48/movingai_random_medium_48_4conn_distinct_samecomp_seed2035_S_16c8e6f678ee.json (725 B)
+[保留/未证实冗余] configs/scenarios/movingai/rooms_16_48/movingai_rooms_16_48_4conn_distinct_samecomp_seed2026_S_a656fcba8589.json (714 B)
+[保留/未证实冗余] configs/scenarios/movingai/rooms_16_48/movingai_rooms_16_48_4conn_distinct_samecomp_seed2027_S_e214dfc4a90c.json (713 B)
+[保留/未证实冗余] configs/scenarios/movingai/rooms_16_48/movingai_rooms_16_48_4conn_distinct_samecomp_seed2028_S_6aeff16fb39e.json (713 B)
+[保留/未证实冗余] configs/scenarios/movingai/rooms_16_48/movingai_rooms_16_48_4conn_distinct_samecomp_seed2029_S_a40e0a0dcd54.json (714 B)
+[保留/未证实冗余] configs/scenarios/movingai/rooms_16_48/movingai_rooms_16_48_4conn_distinct_samecomp_seed2030_S_242a5321ff6b.json (712 B)
+[保留/未证实冗余] configs/scenarios/movingai/rooms_16_48/movingai_rooms_16_48_4conn_distinct_samecomp_seed2031_S_bc0d49a0bfe4.json (714 B)
+[保留/未证实冗余] configs/scenarios/movingai/rooms_16_48/movingai_rooms_16_48_4conn_distinct_samecomp_seed2032_S_cdf48744f338.json (714 B)
+[保留/未证实冗余] configs/scenarios/movingai/rooms_16_48/movingai_rooms_16_48_4conn_distinct_samecomp_seed2033_S_481a3e97098d.json (712 B)
+[保留/未证实冗余] configs/scenarios/movingai/rooms_16_48/movingai_rooms_16_48_4conn_distinct_samecomp_seed2034_S_e120192ac17f.json (712 B)
+[保留/未证实冗余] configs/scenarios/movingai/rooms_16_48/movingai_rooms_16_48_4conn_distinct_samecomp_seed2035_S_187c805ba220.json (712 B)
+[保留/未证实冗余] configs/scenarios/movingai/rooms_32_64/movingai_rooms_32_64_4conn_distinct_samecomp_seed2026_S_d821928e6782.json (712 B)
+[保留/未证实冗余] configs/scenarios/movingai/rooms_32_64/movingai_rooms_32_64_4conn_distinct_samecomp_seed2027_S_67fee2281c26.json (712 B)
+[保留/未证实冗余] configs/scenarios/movingai/rooms_32_64/movingai_rooms_32_64_4conn_distinct_samecomp_seed2028_S_317299a3bc40.json (714 B)
+[保留/未证实冗余] configs/scenarios/movingai/rooms_32_64/movingai_rooms_32_64_4conn_distinct_samecomp_seed2029_S_d4e2148365c6.json (713 B)
+[保留/未证实冗余] configs/scenarios/movingai/rooms_32_64/movingai_rooms_32_64_4conn_distinct_samecomp_seed2030_S_f85d11d7b45f.json (713 B)
+[保留/未证实冗余] configs/scenarios/movingai/rooms_32_64/movingai_rooms_32_64_4conn_distinct_samecomp_seed2031_S_7d579c4655f9.json (714 B)
+[保留/未证实冗余] configs/scenarios/movingai/rooms_32_64/movingai_rooms_32_64_4conn_distinct_samecomp_seed2032_S_cf60dda3dce5.json (714 B)
+[保留/未证实冗余] configs/scenarios/movingai/rooms_32_64/movingai_rooms_32_64_4conn_distinct_samecomp_seed2033_S_954a10017629.json (713 B)
+[保留/未证实冗余] configs/scenarios/movingai/rooms_32_64/movingai_rooms_32_64_4conn_distinct_samecomp_seed2034_S_943bf87421dc.json (713 B)
+[保留/未证实冗余] configs/scenarios/movingai/rooms_32_64/movingai_rooms_32_64_4conn_distinct_samecomp_seed2035_S_fe36655ae5be.json (714 B)
+[保留/未证实冗余] configs/scenarios/movingai/rooms_8_32/movingai_rooms_8_32_4conn_distinct_samecomp_seed2026_S_a8beecb68372.json (709 B)
+[保留/未证实冗余] configs/scenarios/movingai/rooms_8_32/movingai_rooms_8_32_4conn_distinct_samecomp_seed2027_S_24860abf2743.json (709 B)
+[保留/未证实冗余] configs/scenarios/movingai/rooms_8_32/movingai_rooms_8_32_4conn_distinct_samecomp_seed2028_S_b972110706f4.json (711 B)
+[保留/未证实冗余] configs/scenarios/movingai/rooms_8_32/movingai_rooms_8_32_4conn_distinct_samecomp_seed2029_S_88da41839ada.json (711 B)
+[保留/未证实冗余] configs/scenarios/movingai/rooms_8_32/movingai_rooms_8_32_4conn_distinct_samecomp_seed2030_S_f08cd75fb0f2.json (708 B)
+[保留/未证实冗余] configs/scenarios/movingai/rooms_8_32/movingai_rooms_8_32_4conn_distinct_samecomp_seed2031_S_4422170d34ac.json (711 B)
+[保留/未证实冗余] configs/scenarios/movingai/rooms_8_32/movingai_rooms_8_32_4conn_distinct_samecomp_seed2032_S_ed057b8f391e.json (710 B)
+[保留/未证实冗余] configs/scenarios/movingai/rooms_8_32/movingai_rooms_8_32_4conn_distinct_samecomp_seed2033_S_80d78facbade.json (710 B)
+[保留/未证实冗余] configs/scenarios/movingai/rooms_8_32/movingai_rooms_8_32_4conn_distinct_samecomp_seed2034_S_13f43698ee0b.json (708 B)
+[保留/未证实冗余] configs/scenarios/movingai/rooms_8_32/movingai_rooms_8_32_4conn_distinct_samecomp_seed2035_S_b6b62c836426.json (711 B)
+[保留/未证实冗余] configs/scenarios/scenario_index.csv (27443 B)
+[保留/未证实冗余] configs/scenarios/scenario_index.json (67347 B)
+[保留/未证实冗余] configs/scenarios/simple_test/two_rooms_one_door_w11_h7/simple_test_two_rooms_one_door_w11_h7_4conn_distinct_samecomp_seed2026_S_98686f47eee1.json (755 B)
+[保留/未证实冗余] docs/architecture.md (7594 B)
+[保留/未证实冗余] docs/batch_experiment_manager.md (4011 B)
+[保留/未证实冗余] docs/bfs_dfs.md (3662 B)
+[保留/未证实冗余] docs/deduplication_report_policy.md (937 B)
+[保留/未证实冗余] docs/edge_backtracking_parity_correction.md (5336 B)
+[历史文档可归档] docs/edge_refactor_validation.md (8037 B)
+[保留/未证实冗余] docs/experiment_deduplication.md (2752 B)
+[旧系列成组处理] docs/explore_corner_v1_2_validation.md (4337 B)
+[旧系列成组处理] docs/explore_corner_v1_3_validation.md (4743 B)
+[旧系列成组处理] docs/explore_corner_validation.md (3822 B)
+[历史文档可归档] docs/explore_edge_v1_2_history.md (4379 B)
+[历史文档可归档] docs/explore_edge_v1_3_history.md (4719 B)
+[历史文档可归档] docs/explore_edge_validation.md (2977 B)
+[保留/未证实冗余] docs/god_bfs_oracle.md (1266 B)
+[保留/未证实冗余] docs/model_assumptions.md (9080 B)
+[保留/未证实冗余] docs/random_walk.md (897 B)
+[保留/未证实冗余] docs/scenario_management.md (3442 B)
+[保留/未证实冗余] examples/__init__.py (60 B)
+[缓存可删] examples/__pycache__/__init__.cpython-313.pyc (255 B)
+[缓存可删] examples/__pycache__/__init__.cpython-39.pyc (246 B)
+[缓存可删] examples/__pycache__/map_stage_demo.cpython-313.pyc (5285 B)
+[缓存可删] examples/__pycache__/run_experiment.cpython-313.pyc (21109 B)
+[缓存可删] examples/__pycache__/run_experiment.cpython-39.pyc (12429 B)
+[缓存可删] examples/__pycache__/simulation_demo.cpython-313.pyc (4758 B)
+[保留/未证实冗余] examples/run_experiment.py (18314 B)
+[保留/未证实冗余] examples/scenario_demo.py (7376 B)
+[保留/未证实冗余] examples/search_scenarios.py (2234 B)
+[保留/未证实冗余] experiments/__init__.py (290 B)
+[缓存可删] experiments/__pycache__/__init__.cpython-313.pyc (482 B)
+[缓存可删] experiments/__pycache__/__init__.cpython-39.pyc (468 B)
+[缓存可删] experiments/__pycache__/experiment_config.cpython-313.pyc (10905 B)
+[缓存可删] experiments/__pycache__/experiment_config.cpython-39.pyc (6558 B)
+[缓存可删] experiments/__pycache__/run_manager.cpython-313.pyc (25645 B)
+[缓存可删] experiments/__pycache__/run_manager.cpython-39.pyc (16231 B)
+[缓存可删] experiments/__pycache__/scenario_manager.cpython-313.pyc (30688 B)
+[缓存可删] experiments/__pycache__/scenario_manager.cpython-39.pyc (19136 B)
+[缓存可删] experiments/__pycache__/single_agent_runner.cpython-313.pyc (6176 B)
+[保留/未证实冗余] experiments/experiment_config.py (8311 B)
+[保留/未证实冗余] experiments/run_manager.py (18688 B)
+[保留/未证实冗余] experiments/scenario_manager.py (25552 B)
+[保留/未证实冗余] experiments/single_agent_runner.py (4600 B)
+[保留/未证实冗余] maps/README.md (595 B)
+[保留/未证实冗余] maps/README_CN.md (10190 B)
+[保留/未证实冗余] maps/SOURCES.md (1109 B)
+[保留/未证实冗余] maps/__init__.py (417 B)
+[缓存可删] maps/__pycache__/__init__.cpython-313.pyc (583 B)
+[缓存可删] maps/__pycache__/__init__.cpython-39.pyc (565 B)
+[缓存可删] maps/__pycache__/base_map.cpython-313.pyc (7670 B)
+[缓存可删] maps/__pycache__/base_map.cpython-39.pyc (4958 B)
+[缓存可删] maps/__pycache__/generated_map_manager.cpython-313.pyc (3647 B)
+[缓存可删] maps/__pycache__/generated_map_manager.cpython-39.pyc (2463 B)
+[缓存可删] maps/__pycache__/grid_map.cpython-313.pyc (3685 B)
+[缓存可删] maps/__pycache__/grid_map.cpython-39.pyc (2662 B)
+[缓存可删] maps/__pycache__/map_generator.cpython-313.pyc (5302 B)
+[缓存可删] maps/__pycache__/map_generator.cpython-39.pyc (3536 B)
+[缓存可删] maps/__pycache__/map_loader.cpython-313.pyc (6641 B)
+[缓存可删] maps/__pycache__/map_loader.cpython-39.pyc (4092 B)
+[缓存可删] maps/__pycache__/map_registry.cpython-313.pyc (4912 B)
+[缓存可删] maps/__pycache__/map_registry.cpython-39.pyc (2884 B)
+[保留/未证实冗余] maps/base_map.py (4901 B)
+[保留/未证实冗余] maps/benchmarks/movingai/README.md (1241 B)
+[保留/未证实冗余] maps/benchmarks/movingai/maze/maze_corridor1_32.map (1091 B)
+[保留/未证实冗余] maps/benchmarks/movingai/maze/maze_corridor2_48.map (2387 B)
+[保留/未证实冗余] maps/benchmarks/movingai/maze/maze_corridor4_64.map (4195 B)
+[保留/未证实冗余] maps/benchmarks/movingai/random/random_high_64.map (4195 B)
+[保留/未证实冗余] maps/benchmarks/movingai/random/random_low_32.map (1091 B)
+[保留/未证实冗余] maps/benchmarks/movingai/random/random_medium_48.map (2387 B)
+[保留/未证实冗余] maps/benchmarks/movingai/rooms/rooms_16_48.map (2387 B)
+[保留/未证实冗余] maps/benchmarks/movingai/rooms/rooms_32_64.map (4195 B)
+[保留/未证实冗余] maps/benchmarks/movingai/rooms/rooms_8_32.map (1091 B)
+[保留/未证实冗余] maps/benchmarks/movingai/source_archive/maze/maze512-1-0.map (263209 B)
+[保留/未证实冗余] maps/benchmarks/movingai/source_archive/random/random512-25-0.map (263209 B)
+[保留/未证实冗余] maps/benchmarks/movingai/source_archive/rooms/32room_000.map (263209 B)
+[保留/未证实冗余] maps/benchmarks/simple_test_maps/DATA_NOTE.md (330 B)
+[保留/未证实冗余] maps/benchmarks/simple_test_maps/README.md (7460 B)
+[保留/未证实冗余] maps/benchmarks/simple_test_maps/map_catalog.csv (2770 B)
+[保留/未证实冗余] maps/benchmarks/simple_test_maps/maps/01_basic/corridor_w9_h1.map (48 B)
+[保留/未证实冗余] maps/benchmarks/simple_test_maps/maps/01_basic/open_w5_h5.map (72 B)
+[保留/未证实冗余] maps/benchmarks/simple_test_maps/maps/01_basic/single_cell_w1_h1.map (40 B)
+[保留/未证实冗余] maps/benchmarks/simple_test_maps/maps/02_rendezvous/adjacent_pair_w2_h1.map (41 B)
+[保留/未证实冗余] maps/benchmarks/simple_test_maps/maps/02_rendezvous/corridor_with_passing_bay_w11_h5.map (103 B)
+[保留/未证实冗余] maps/benchmarks/simple_test_maps/maps/02_rendezvous/cross_intersection_w7_h7.map (100 B)
+[保留/未证实冗余] maps/benchmarks/simple_test_maps/maps/02_rendezvous/eight_cell_ring_w3_h3.map (45 B)
+[保留/未证实冗余] maps/benchmarks/simple_test_maps/maps/02_rendezvous/two_rooms_one_door_w11_h7.map (129 B)
+[保留/未证实冗余] maps/benchmarks/simple_test_maps/maps/03_pathfinding/central_block_detour_w9_h7.map (114 B)
+[保留/未证实冗余] maps/benchmarks/simple_test_maps/maps/03_pathfinding/forced_doorway_w9_h7.map (114 B)
+[保留/未证实冗余] maps/benchmarks/simple_test_maps/maps/04_frontier/branching_tree_w11_h9.map (155 B)
+[保留/未证实冗余] maps/benchmarks/simple_test_maps/maps/04_frontier/loop_two_routes_w11_h9.map (155 B)
+[保留/未证实冗余] maps/benchmarks/simple_test_maps/maps/04_frontier/t_junction_w7_h7.map (100 B)
+[保留/未证实冗余] maps/benchmarks/simple_test_maps/maps/05_connectivity/disconnected_rooms_w11_h7.map (129 B)
+[保留/未证实冗余] maps/benchmarks/simple_test_maps/test_scenarios.json (5243 B)
+[保留/未证实冗余] maps/generated/README.md (567 B)
+[保留/未证实冗余] maps/generated/demo_grid_9021d8267c07.json (510 B)
+[保留/未证实冗余] maps/generated/demo_grid_9021d8267c07.map (58 B)
+[保留/未证实冗余] maps/generated/random_walk_demo_map_30c610eda0ba.json (519 B)
+[保留/未证实冗余] maps/generated/random_walk_demo_map_30c610eda0ba.map (165 B)
+[保留/未证实冗余] maps/generated_map_manager.py (2416 B)
+[保留/未证实冗余] maps/grid_map.py (2125 B)
+[保留/未证实冗余] maps/map_catalog.csv (2955 B)
+[保留/未证实冗余] maps/map_generator.py (4468 B)
+[保留/未证实冗余] maps/map_loader.py (4449 B)
+[保留/未证实冗余] maps/map_registry.json (23885 B)
+[保留/未证实冗余] maps/map_registry.py (2931 B)
+[保留/未证实冗余] maps/presets/.gitkeep (0 B)
+[保留/未证实冗余] maps/presets/README.md (120 B)
+[缓存可删] maps/tests/__pycache__/test_map_module.cpython-313-pytest-9.0.2.pyc (12413 B)
+[缓存可删] maps/tests/__pycache__/test_map_module.cpython-313-pytest-9.2.0.pyc (12461 B)
+[缓存可删] maps/tests/__pycache__/test_map_module.cpython-313.pyc (3157 B)
+[缓存可删] maps/tests/__pycache__/test_map_registry.cpython-313-pytest-9.0.2.pyc (10431 B)
+[缓存可删] maps/tests/__pycache__/test_map_registry.cpython-313-pytest-9.2.0.pyc (10479 B)
+[缓存可删] maps/tests/__pycache__/test_map_registry.cpython-313.pyc (2944 B)
+[保留/未证实冗余] maps/tests/test_map_module.py (1457 B)
+[保留/未证实冗余] maps/tests/test_map_registry.py (1396 B)
+[保留/未证实冗余] requirements.txt (40 B)
+[保留/未证实冗余] simulation/__init__.py (966 B)
+[缓存可删] simulation/__pycache__/__init__.cpython-313.pyc (1024 B)
+[缓存可删] simulation/__pycache__/__init__.cpython-39.pyc (983 B)
+[缓存可删] simulation/__pycache__/agent.cpython-313.pyc (9716 B)
+[缓存可删] simulation/__pycache__/agent.cpython-39.pyc (5508 B)
+[缓存可删] simulation/__pycache__/environment.cpython-313.pyc (4948 B)
+[缓存可删] simulation/__pycache__/environment.cpython-39.pyc (3483 B)
+[缓存可删] simulation/__pycache__/movement.cpython-313.pyc (3267 B)
+[缓存可删] simulation/__pycache__/movement.cpython-39.pyc (2245 B)
+[缓存可删] simulation/__pycache__/position_validator.cpython-313.pyc (6512 B)
+[缓存可删] simulation/__pycache__/position_validator.cpython-39.pyc (4432 B)
+[缓存可删] simulation/__pycache__/recorder.cpython-313.pyc (10795 B)
+[缓存可删] simulation/__pycache__/recorder.cpython-39.pyc (5938 B)
+[缓存可删] simulation/__pycache__/records.cpython-313.pyc (17746 B)
+[缓存可删] simulation/__pycache__/records.cpython-39.pyc (11211 B)
+[缓存可删] simulation/__pycache__/rendezvous.cpython-313.pyc (3788 B)
+[缓存可删] simulation/__pycache__/rendezvous.cpython-39.pyc (2641 B)
+[缓存可删] simulation/__pycache__/simulator.cpython-313.pyc (29027 B)
+[缓存可删] simulation/__pycache__/simulator.cpython-39.pyc (15273 B)
+[缓存可删] simulation/__pycache__/snapshots.cpython-313.pyc (11477 B)
+[缓存可删] simulation/__pycache__/snapshots.cpython-39.pyc (8184 B)
+[保留/未证实冗余] simulation/agent.py (7125 B)
+[保留/未证实冗余] simulation/environment.py (2741 B)
+[保留/未证实冗余] simulation/movement.py (2383 B)
+[保留/未证实冗余] simulation/position_validator.py (5403 B)
+[保留/未证实冗余] simulation/recorder.py (7906 B)
+[保留/未证实冗余] simulation/records.py (11303 B)
+[保留/未证实冗余] simulation/rendezvous.py (2761 B)
+[保留/未证实冗余] simulation/simulator.py (24512 B)
+[保留/未证实冗余] simulation/snapshots.py (5630 B)
+[保留/未证实冗余] tests/__init__.py (20 B)
+[缓存可删] tests/__pycache__/__init__.cpython-313.pyc (213 B)
+[缓存可删] tests/__pycache__/test_agents.cpython-313-pytest-9.2.0.pyc (17735 B)
+[缓存可删] tests/__pycache__/test_algorithms.cpython-313-pytest-9.2.0.pyc (412 B)
+[缓存可删] tests/__pycache__/test_deduplicate_results.cpython-313-pytest-9.2.0.pyc (34280 B)
+[缓存可删] tests/__pycache__/test_directional_search.cpython-313-pytest-9.2.0.pyc (68113 B)
+[缓存可删] tests/__pycache__/test_experiments.cpython-313-pytest-9.2.0.pyc (42540 B)
+[缓存可删] tests/__pycache__/test_map_generator.cpython-313-pytest-9.2.0.pyc (8199 B)
+[缓存可删] tests/__pycache__/test_map_loader.cpython-313-pytest-9.2.0.pyc (8973 B)
+[缓存可删] tests/__pycache__/test_map_visualizer.cpython-313-pytest-9.2.0.pyc (2506 B)
+[缓存可删] tests/__pycache__/test_maps.cpython-313-pytest-9.2.0.pyc (380 B)
+[缓存可删] tests/__pycache__/test_position_validator.cpython-313-pytest-9.2.0.pyc (9806 B)
+[缓存可删] tests/__pycache__/test_random_walk.cpython-313-pytest-9.2.0.pyc (13854 B)
+[缓存可删] tests/__pycache__/test_scenario_index.cpython-313-pytest-9.2.0.pyc (30721 B)
+[缓存可删] tests/__pycache__/test_scenario_manager.cpython-313-pytest-9.2.0.pyc (16517 B)
+[缓存可删] tests/__pycache__/test_simulation.cpython-313-pytest-9.2.0.pyc (62617 B)
+[缓存可删] tests/__pycache__/test_visualization.cpython-313-pytest-9.2.0.pyc (6157 B)
+[保留/未证实冗余] tests/test_agents.py (2374 B)
+[保留/未证实冗余] tests/test_audit_regressions.py (821 B)
+[保留/未证实冗余] tests/test_batch_manager.py (8132 B)
+[旧系列成组处理] tests/test_corner.py (1723 B)
+[旧系列成组处理] tests/test_corner_enhanced.py (1513 B)
+[保留/未证实冗余] tests/test_cut_dfs_final.py (1604 B)
+[保留/未证实冗余] tests/test_cut_dfs_integration.py (2026 B)
+[保留/未证实冗余] tests/test_deduplicate_results.py (8500 B)
+[保留/未证实冗余] tests/test_directional_search.py (12898 B)
+[保留/未证实冗余] tests/test_edge.py (10963 B)
+[保留/未证实冗余] tests/test_edge_enhanced.py (2245 B)
+[保留/未证实冗余] tests/test_edge_flood_fallback.py (5447 B)
+[保留/未证实冗余] tests/test_experiments.py (8850 B)
+[旧系列成组处理] tests/test_explore_corner.py (17304 B)
+[保留/未证实冗余] tests/test_explore_edge.py (17196 B)
+[保留/未证实冗余] tests/test_frontier_algorithms.py (13404 B)
+[保留/未证实冗余] tests/test_god_bfs.py (5175 B)
+[保留/未证实冗余] tests/test_map_generator.py (1444 B)
+[保留/未证实冗余] tests/test_map_loader.py (1948 B)
+[保留/未证实冗余] tests/test_map_visualizer.py (449 B)
+[保留/未证实冗余] tests/test_position_validator.py (3416 B)
+[保留/未证实冗余] tests/test_random_walk.py (3369 B)
+[保留/未证实冗余] tests/test_run_manager.py (3551 B)
+[保留/未证实冗余] tests/test_scenario_index.py (7464 B)
+[保留/未证实冗余] tests/test_scenario_manager.py (5710 B)
+[保留/未证实冗余] tests/test_simulation.py (12412 B)
+[保留/未证实冗余] tests/test_visualization.py (1725 B)
+[保留/未证实冗余] tools/README.txt (405 B)
+[保留/未证实冗余] tools/__init__.py (59 B)
+[缓存可删] tools/__pycache__/__init__.cpython-313.pyc (252 B)
+[缓存可删] tools/__pycache__/__init__.cpython-39.pyc (243 B)
+[缓存可删] tools/__pycache__/batch_experiment_manager.cpython-313.pyc (35518 B)
+[缓存可删] tools/__pycache__/batch_experiment_manager.cpython-39.pyc (18344 B)
+[缓存可删] tools/__pycache__/deduplicate_results.cpython-313.pyc (38727 B)
+[缓存可删] tools/__pycache__/deduplicate_results.cpython-39.pyc (23181 B)
+[保留/未证实冗余] tools/batch_experiment_manager.py (25751 B)
+[保留/未证实冗余] tools/deduplicate_results.py (28711 B)
+[保留/未证实冗余] visualization/__init__.py (245 B)
+[缓存可删] visualization/__pycache__/__init__.cpython-313.pyc (456 B)
+[缓存可删] visualization/__pycache__/map_visualizer.cpython-313.pyc (5043 B)
+[缓存可删] visualization/__pycache__/trajectory_visualizer.cpython-313.pyc (11634 B)
+[保留/未证实冗余] visualization/map_visualizer.py (4032 B)
+[保留/未证实冗余] visualization/trajectory_visualizer.py (7733 B)

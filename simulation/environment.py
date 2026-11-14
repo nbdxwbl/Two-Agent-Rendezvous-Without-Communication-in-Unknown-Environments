@@ -51,7 +51,7 @@ class Environment:
 
     def cell_state(self, position: Position) -> CellState:
         if not self.is_in_bounds(position):
-            return CellState.BOUNDARY
+            return CellState.OBSTACLE
         return CellState.FREE if self._grid_map.is_free(position) else CellState.OBSTACLE
 
     def is_traversable(self, position: Position) -> bool:
@@ -67,7 +67,7 @@ class Environment:
         observer_id: str,
         step: int,
     ) -> LocalObservation:
-        """Return center plus four orthogonal neighbors, including boundary markers."""
+        """Return center plus four orthogonal neighbors, treating out-of-map cells as ordinary walls."""
         if not self._grid_map.is_free(position):
             raise ValueError(f"Cannot observe from a non-traversable position: {position}")
 

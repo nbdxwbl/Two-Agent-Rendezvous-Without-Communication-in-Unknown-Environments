@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import cached_property
 from enum import Enum, IntEnum
 from collections.abc import Sequence
 from typing import AbstractSet, Any
@@ -16,7 +17,6 @@ class CellState(IntEnum):
     UNKNOWN = -1
     FREE = 0
     OBSTACLE = 1
-    BOUNDARY = 2
 
 
 class Action(str, Enum):
@@ -66,7 +66,12 @@ class ObservationCell:
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "ObservationCell":
         state_value = data["state"]
-        state = CellState[state_value] if isinstance(state_value, str) else CellState(state_value)
+        # Historical recordings may contain the removed boundary state.
+        # Normalize on import; it must never reach a policy as a distinct cell.
+        if state_value == "BOUNDARY" or state_value == 2:
+            state = CellState.OBSTACLE
+        else:
+            state = CellState[state_value] if isinstance(state_value, str) else CellState(state_value)
         return cls(tuple(data["position"]), state)
 
 
@@ -142,22 +147,27 @@ class AgentObservation:
         object.__setattr__(self, "_visited_snapshot", _visited_snapshot)
         object.__setattr__(self, "known_map_version", int(known_map_version))
 
-    @property
+    @cached_property
     def known_cells(self) -> tuple[ObservationCell, ...]:
         """Return the original tuple-style API, materialized only on demand."""
         return tuple(self._known_cells_view)
 
-    @property
+    @cached_property
     def visited_cells(self) -> tuple[Position, ...]:
         return tuple(self._visited_cells_view)
 
-    @property
+    @cached_property
     def visit_counts(self) -> tuple[tuple[Position, int], ...]:
         return tuple(self._visit_counts_view)
 
-    @property
+    @cached_property
     def trajectory(self) -> tuple[Position, ...]:
         return tuple(self._trajectory_view)
+
+    @property
+    def visited_cell_count(self) -> int:
+        """Count the immutable view without sorting/materializing its cells."""
+        return len(self._visited_cells_view)
 
     @property
     def known_map(self) -> dict[Position, CellState]:
@@ -176,14 +186,7 @@ class AgentObservation:
             return position in self._visited_snapshot
         return position in self.visited_cells
 
-    @property
-    def known_boundaries(self) -> tuple[Position, ...]:
-        return tuple(
-            cell.position for cell in self.known_cells
-            if cell.state is CellState.BOUNDARY
-        )
-
-    @property
+    @cached_property
     def known_free_cells(self) -> tuple[Position, ...]:
         return tuple(
             cell.position for cell in self.known_cells

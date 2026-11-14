@@ -1,5 +1,5 @@
 {
-  "experiment_name": "corner_LR",
+  "experiment_name": "explore_edge_LR",
   "map": {
     "source": "generated",
     "name": "random_walk_demo_map",
@@ -22,12 +22,12 @@
   },
   "algorithms": {
     "agent_a": {
-      "name": "corner",
+      "name": "explore_edge",
       "handedness": "left",
       "initial_heading": "up"
     },
     "agent_b": {
-      "name": "corner",
+      "name": "explore_edge",
       "handedness": "right",
       "initial_heading": "up"
     }

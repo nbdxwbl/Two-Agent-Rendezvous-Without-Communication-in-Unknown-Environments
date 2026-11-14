@@ -210,7 +210,7 @@ def wall_contact_decision(
     """Detect contact with the wall-hand side or a blocked forward cell.
 
     Returns ``(contacted, alignment_action)``. If the desired hand-side
-    neighbor is already a wall/boundary, contact is established without a
+    neighbor is already a wall, contact is established without a
     movement. If the forward cell is blocked but the desired hand-side cell
     is free, the agent steps around the front wall to begin following it.
     A left-hand follower turns right; a right-hand follower turns left.
@@ -225,13 +225,13 @@ def wall_contact_decision(
     hdx, hdy = ACTION_DELTAS[hand_direction]
     hand_position = (x + hdx, y + hdy)
     hand_state = known_state(hand_position)
-    if hand_state in {CellState.OBSTACLE, CellState.BOUNDARY}:
+    if hand_state is CellState.OBSTACLE:
         return True, None
 
     fdx, fdy = ACTION_DELTAS[heading]
     forward_position = (x + fdx, y + fdy)
     forward_state = known_state(forward_position)
-    if forward_state in {CellState.OBSTACLE, CellState.BOUNDARY}:
+    if forward_state is CellState.OBSTACLE:
         # Move away from the front wall so it lies on the preferred hand side.
         alignment_turn = "right" if handedness == "left" else "left"
         alignment_action = turn_action(heading, alignment_turn)
@@ -300,12 +300,24 @@ def reconstruct_known_map_path(
 
 
 def is_known_frontier(observation: AgentObservation, position: Position) -> bool:
-    """Return whether a known FREE cell borders at least one unknown cell."""
+    """Return whether a known FREE cell borders an unpruned unknown cell.
+
+    Ordinary observations do not expose ``is_pruned`` and retain the original
+    behavior. The pruning observation proxy supplies it so a PRUNED UNKNOWN
+    cell does not keep an adjacent FREE cell alive as a false frontier. The
+    physical ``known_state`` is never rewritten to simulate an obstacle.
+    """
+    is_pruned = getattr(observation, "is_pruned", None)
+    if is_pruned is not None and is_pruned(position):
+        return False
     if observation.known_state(position) is not CellState.FREE:
         return False
     x, y = position
     for dx, dy in ACTION_DELTAS.values():
-        state = observation.known_state((x + dx, y + dy))
+        neighbor = (x + dx, y + dy)
+        if is_pruned is not None and is_pruned(neighbor):
+            continue
+        state = observation.known_state(neighbor)
         if state is None or state is CellState.UNKNOWN:
             return True
     return False

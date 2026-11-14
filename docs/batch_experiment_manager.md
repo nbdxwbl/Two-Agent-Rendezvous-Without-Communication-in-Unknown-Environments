@@ -27,7 +27,7 @@ python -m tools.deduplicate_results --summaries --apply --yes
 
 ## Summary columns
 
-The CSV includes batch identity, run ID, map source/category/name/dimensions, free-cell count and effective blocked ratio, both algorithms and their directional settings, start and algorithm seeds, actual start coordinates, initial distance, common-component size `N`, `2N`, maximum steps, actual steps, `steps/(2N)` and percentage, terminal status, success, final distance, elapsed seconds, start/end timestamps, result directory and error text.
+The CSV includes batch identity, execution-level batch status and counts, per-case execution status, run ID, map source/category/name/dimensions, free-cell count and effective blocked ratio, both algorithms and their directional settings, start and algorithm seeds, actual start coordinates, initial distance, common-component size `N`, `2N`, maximum steps, actual steps, `steps/(2N)` and percentage, terminal simulation status, simulation success, final distance, elapsed seconds, start/end timestamps, result directory and error text. Batch-level columns repeat the total simulation successes, simulation failures, unknown outcomes, execution errors, and success rate among runs with a known simulation outcome.
 
 `steps/(2N)` is a normalized descriptive value, not a new stopping rule. When `max_steps="2n"`, the run's `2N` should match its maximum step limit. For fixed maximum steps, the ratio still uses the actual common-component size `N`.
 
@@ -44,3 +44,8 @@ If the parameters match but results differ, both CSVs are kept and reported as a
 ## Performance and resume
 
 No checkpoint/resume state is written. Batch cases run serially and use the existing single-run code. The single requested summary CSV is appended after each completed case, outside the simulator step loop; there is no per-step overhead. No checkpoint or resume state is created. If the process is interrupted, the partial CSV remains marked `running` and is not eligible for summary deduplication.
+
+
+### Execution status versus rendezvous outcome
+
+`batch_status` describes whether every case produced a completed run summary without a Python/runtime exception or incomplete run artifact. It is **not** the rendezvous success rate. Each experiment's `status` and `success` fields are the simulation outcome. The batch summary also repeats separate totals for simulation successes, simulation failures, unknown outcomes, and execution errors. A run that ends normally with `timeout` is a completed execution but a failed rendezvous.

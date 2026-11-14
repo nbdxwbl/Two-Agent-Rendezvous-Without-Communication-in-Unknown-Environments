@@ -1,8 +1,11 @@
-"""Cumulative-visibility pruning DFS with shortest known-map evacuation.
+"""Go-style zero-liberty pruning DFS with shortest known-map evacuation.
 
-The original shortest-backtracking DFS is retained. Only the pruning layer is
-changed: enclosed regions are detected from the cumulative observation
-footprint, and PRUNED cells remain available to known-FREE BFS transit.
+The original shortest-backtracking DFS is retained. The pruning layer uses a
+single exterior flood-fill over the cumulative observation footprint: cells
+that cannot connect to the unobserved exterior are captured, together with
+known-FREE unvisited fringe cells that have no exterior unknown neighbor.
+PRUNED is an exploration label, not a physical obstacle; known-FREE PRUNED
+cells remain available to BFS transit.
 """
 from __future__ import annotations
 
@@ -21,7 +24,14 @@ from simulation.records import Action, AgentObservation, CellState
 
 
 class _PrunedObservationView:
-    """Read-only observation proxy that exposes pruned cells as obstacles."""
+    """Exploration view that hides PRUNED targets without falsifying FREE cells.
+
+    A PRUNED known-FREE cell keeps its physical state and remains traversable
+    by navigation. ``has_visited`` is widened only for exploration selection,
+    so the ordinary DFS does not choose it as a new branch. Unknown PRUNED
+    cells are hidden from frontier detection because they are no longer valid
+    exploration targets.
+    """
 
     def __init__(self, observation: AgentObservation, pruned: set[Position]):
         self._observation = observation
@@ -31,9 +41,15 @@ class _PrunedObservationView:
         return getattr(self._observation, name)
 
     def known_state(self, position: Position):
-        if position in self._pruned:
-            return CellState.OBSTACLE
+        # Always preserve the physical state. Pruning is exposed separately so
+        # wall sensing never mistakes a virtual pruning label for a real wall.
         return self._observation.known_state(position)
+
+    def has_visited(self, position: Position) -> bool:
+        return position in self._pruned or self._observation.has_visited(position)
+
+    def is_pruned(self, position: Position) -> bool:
+        return position in self._pruned
 
     @property
     def known_free_cells(self):
@@ -47,7 +63,7 @@ class CutDFS(ShortestBacktrackingDFS):
     """Shortest-backtracking DFS with strict pruning and shortest evacuation."""
 
     name = "cut_dfs"
-    VERSION = "1.2"
+    VERSION = "1.3"
 
     def reset(self, seed: int | None = None) -> None:
         super().reset(seed=seed)
@@ -57,6 +73,11 @@ class CutDFS(ShortestBacktrackingDFS):
         self._last_scan_signature: tuple[int, int] | None = None
         self._last_pruned_region_size = 0
         self._total_pruned_region_cells = 0
+        self._last_pruned_unknown_count = 0
+        self._last_pruned_known_free_count = 0
+        self._total_pruned_unknown_count = 0
+        self._total_pruned_known_free_count = 0
+        self._last_zero_liberty_component_count = 0
         self._evacuation_path: list[Position] | None = None
         self._evacuation_target: Position | None = None
         self._evacuation_events = 0
@@ -180,197 +201,116 @@ class CutDFS(ShortestBacktrackingDFS):
     def _enclosed_components(
         self, observation: AgentObservation
     ) -> list[set[Position]]:
-        """Find unvisited regions enclosed by the cumulative visibility field.
+        """Return Go-style captured regions using one exterior flood fill.
 
-        ``known_cells`` is the union of all five-cell local observations so
-        far. Two complementary cases are detected:
+        The cumulative observed footprint is the enclosing boundary for this
+        topological test. Every genuinely observed cell (FREE or OBSTACLE) blocks the exterior flood; an algorithmic PRUNED label never
+        creates a boundary by itself.
 
-        1. Known-FREE but unvisited components whose complete boundary has
-           already been observed.
-        2. UNKNOWN pockets that cannot be reached from outside the observed
-           footprint because known cells form a closed visual boundary.
+        1. Flood from a one-cell padded box around the observed footprint
+           through every non-visible cell. These cells are the outside-connected
+           unknown space (the remaining liberties).
+        2. Non-visible cells inside the box that the flood cannot reach are
+           zero-liberty UNKNOWN territory and are captured.
+        3. Add known-FREE, unvisited cells whose four neighbors are all either
+           genuinely visible or inside the captured UNKNOWN territory. These
+           are the known-FREE interior fringe: they cannot expose an outside
+           unknown cell and therefore have no remaining exploration value.
+        4. Return connected components of the union. This single captured mask
+           replaces separate trajectory-loop and route-plus-obstacle tests.
 
-        For both cases, a known-FREE cell must occur on the component boundary
-        so the component is related to the agent's observed traversable area.
-        An unknown gap remains open during the flood fill.
+        Four-neighbor connectivity is used throughout, matching the simulator's
+        legal movement graph. Missing cells and UNKNOWN cells connected to the
+        padded exterior remain liberties and prevent capture.
         """
         known = {cell.position: cell.state for cell in observation.known_cells}
         visible = {
-            position for position, state in known.items()
+            position
+            for position, state in known.items()
             if state is not CellState.UNKNOWN
         }
-        visited = set(observation.visited_cells)
-        if not visible and not self._pruned_cells:
+        if not visible:
             return []
 
-        components: list[set[Position]] = []
+        visited = set(observation.visited_cells)
+        min_x = min(x for x, _ in visible) - 1
+        max_x = max(x for x, _ in visible) + 1
+        min_y = min(y for _, y in visible) - 1
+        max_y = max(y for _, y in visible) + 1
 
-        # Case 1: observed FREE cells that have not been physically visited.
-        candidates = {
+        # A flat byte mask avoids allocating/hash-checking coordinate tuples
+        # for every flood edge. 0=unseen, 1=observed, 2=exterior. The padded
+        # frame is entirely exterior, so row-wrap neighbors cannot leak into
+        # the interior. Connectivity and the captured mask are unchanged.
+        width = max_x - min_x + 1
+        height = max_y - min_y + 1
+        size = width * height
+        mask = bytearray(size)
+        for x, y in visible:
+            mask[(y - min_y) * width + x - min_x] = 1
+        queue = deque()
+        for x in range(width):
+            queue.append(x)
+            queue.append(size - width + x)
+        for y in range(1, height - 1):
+            queue.append(y * width)
+            queue.append(y * width + width - 1)
+        for index in queue:
+            mask[index] = 2
+        while queue:
+            index = queue.popleft()
+            for neighbor in (index - width, index + 1, index + width, index - 1):
+                if 0 <= neighbor < size and mask[neighbor] == 0:
+                    mask[neighbor] = 2
+                    queue.append(neighbor)
+
+        enclosed_unknown = {
+            (x, y)
+            for x in range(min_x + 1, max_x)
+            for y in range(min_y + 1, max_y)
+            if mask[(y - min_y) * width + x - min_x] == 0
+        }
+
+        # Merge the known-FREE interior fringe into the same captured mask.
+        # A FREE cell is safe to prune only if it has no adjacent unknown
+        # position connected to the exterior (or outside the observed box).
+        known_free_unvisited = {
             position
             for position, state in known.items()
             if state is CellState.FREE
             and position not in visited
             and position not in self._pruned_cells
         }
-        unseen = set(candidates)
+        captured_free: set[Position] = set()
+        for position in known_free_unvisited:
+            if all(
+                neighbor in visible or neighbor in enclosed_unknown
+                for neighbor in self._neighbors(position)
+            ):
+                captured_free.add(position)
+
+        captured = (enclosed_unknown | captured_free) - self._pruned_cells
+        if not captured:
+            return []
+
+        # One component extraction over the unified captured mask. Sorting
+        # seeds makes diagnostics and tests deterministic without changing
+        # which cells are captured.
+        components: list[set[Position]] = []
+        unseen = set(captured)
         while unseen:
-            start = unseen.pop()
+            start = min(unseen)
+            unseen.remove(start)
             component = {start}
-            queue: deque[Position] = deque([start])
-            while queue:
-                current = queue.popleft()
+            component_queue: deque[Position] = deque([start])
+            while component_queue:
+                current = component_queue.popleft()
                 for neighbor in self._neighbors(current):
                     if neighbor in unseen:
                         unseen.remove(neighbor)
                         component.add(neighbor)
-                        queue.append(neighbor)
-
-            boundary_is_fully_visible = True
-            touches_known_free_boundary = False
-            for current in component:
-                for neighbor in self._neighbors(current):
-                    if neighbor in component:
-                        continue
-                    if neighbor not in visible:
-                        boundary_is_fully_visible = False
-                        break
-                    neighbor_state = known.get(neighbor)
-                    if neighbor_state is None or neighbor_state is CellState.UNKNOWN:
-                        boundary_is_fully_visible = False
-                        break
-                    if neighbor_state is CellState.FREE:
-                        touches_known_free_boundary = True
-                    if (
-                        neighbor_state is CellState.FREE
-                        and neighbor not in visited
-                        and neighbor not in self._pruned_cells
-                    ):
-                        # Defensive guard: this cell should have been absorbed
-                        # into the same unvisited known-FREE component.
-                        boundary_is_fully_visible = False
-                        break
-                if not boundary_is_fully_visible:
-                    break
-
-            if boundary_is_fully_visible and touches_known_free_boundary:
-                components.append(component)
-
-        # Case 2: UNKNOWN holes surrounded by the cumulative observed field.
-        # All observed cells are barriers only for this topological test; they
-        # remain physically traversable whenever their state is FREE.
-        # Only genuinely observed cells may form a visual boundary. A PRUNED
-        # label is an algorithmic decision, not a sensor observation, and must
-        # never close a visibility gap.
-        coordinates = set(visible)
-        if coordinates:
-            min_x = min(x for x, _ in coordinates) - 1
-            max_x = max(x for x, _ in coordinates) + 1
-            min_y = min(y for _, y in coordinates) - 1
-            max_y = max(y for _, y in coordinates) + 1
-            barriers = set(visible)
-
-            def in_box(position: Position) -> bool:
-                x, y = position
-                return min_x <= x <= max_x and min_y <= y <= max_y
-
-            outside: set[Position] = set()
-            queue: deque[Position] = deque()
-            for x in range(min_x, max_x + 1):
-                for position in ((x, min_y), (x, max_y)):
-                    if position not in barriers and position not in outside:
-                        outside.add(position)
-                        queue.append(position)
-            for y in range(min_y + 1, max_y):
-                for position in ((min_x, y), (max_x, y)):
-                    if position not in barriers and position not in outside:
-                        outside.add(position)
-                        queue.append(position)
-
-            while queue:
-                current = queue.popleft()
-                for neighbor in self._neighbors(current):
-                    if (
-                        not in_box(neighbor)
-                        or neighbor in barriers
-                        or neighbor in outside
-                    ):
-                        continue
-                    outside.add(neighbor)
-                    queue.append(neighbor)
-
-            enclosed_unknown = {
-                (x, y)
-                for x in range(min_x + 1, max_x)
-                for y in range(min_y + 1, max_y)
-                if (x, y) not in barriers and (x, y) not in outside
-            }
-            unseen_unknown = set(enclosed_unknown)
-            while unseen_unknown:
-                start = unseen_unknown.pop()
-                component = {start}
-                component_queue: deque[Position] = deque([start])
-                touches_known_free_boundary = False
-                while component_queue:
-                    current = component_queue.popleft()
-                    for neighbor in self._neighbors(current):
-                        if known.get(neighbor) is CellState.FREE:
-                            touches_known_free_boundary = True
-                        if neighbor in unseen_unknown:
-                            unseen_unknown.remove(neighbor)
-                            component.add(neighbor)
-                            component_queue.append(neighbor)
-                if touches_known_free_boundary:
-                    # Absorb the adjacent known-FREE, never-visited fringe into
-                    # the same pruned region. These cells were visible but are
-                    # part of the enclosed pocket's interior, not useful DFS
-                    # destinations. Their outside boundary must itself be
-                    # observed or belong to this enclosed UNKNOWN component.
-                    fringe_seeds = {
-                        neighbor
-                        for cell in component
-                        for neighbor in self._neighbors(cell)
-                        if known.get(neighbor) is CellState.FREE
-                        and neighbor not in visited
-                        and neighbor not in self._pruned_cells
-                    }
-                    fringe = set(fringe_seeds)
-                    queue_fringe = deque(fringe_seeds)
-                    while queue_fringe:
-                        cell = queue_fringe.popleft()
-                        for neighbor in self._neighbors(cell):
-                            if (
-                                known.get(neighbor) is CellState.FREE
-                                and neighbor not in visited
-                                and neighbor not in self._pruned_cells
-                                and neighbor not in fringe
-                            ):
-                                fringe.add(neighbor)
-                                queue_fringe.append(neighbor)
-                    combined = component | fringe
-                    # Include every FREE fringe cell whose own outside edge
-                    # is already observed. Do not reject the whole connected
-                    # fringe because one boundary cell still touches an
-                    # unobserved exterior cell: that single leak cell remains
-                    # explorable, while the enclosed interior cells are pruned.
-                    safe_fringe: set[Position] = set()
-                    for cell in fringe:
-                        cell_boundary_closed = True
-                        for neighbor in self._neighbors(cell):
-                            if neighbor in combined:
-                                continue
-                            if neighbor not in visible and neighbor not in component:
-                                cell_boundary_closed = False
-                                break
-                            if (
-                                known.get(neighbor) is CellState.UNKNOWN
-                                and neighbor not in component
-                            ):
-                                cell_boundary_closed = False
-                                break
-                        if cell_boundary_closed:
-                            safe_fringe.add(cell)
-                    components.append(component | safe_fringe)
+                        component_queue.append(neighbor)
+            components.append(component)
 
         return components
 
@@ -379,23 +319,46 @@ class CutDFS(ShortestBacktrackingDFS):
         self._prepare_evacuation(observation, newly_pruned)
 
     def _update_pruning(self, observation: AgentObservation) -> bool:
-        signature = (len(observation.trajectory), observation.known_map_version)
+        # Pruning depends on newly observed cells and newly visited FREE cells,
+        # not on the order or shape of the physical trajectory.
+        # Lightweight observation doubles may not expose the count property.
+        count = getattr(observation, "visited_cell_count", None)
+        if count is None:
+            count = len(observation.visited_cells)
+        signature = (count, observation.known_map_version)
         if signature == self._last_scan_signature:
             return False
         self._last_scan_signature = signature
         self._prune_checks += 1
 
+        components = self._enclosed_components(observation)
+        self._last_zero_liberty_component_count = len(components)
         newly_pruned: set[Position] = set()
-        for component in self._enclosed_components(observation):
-            newly_pruned.update(component - self._pruned_cells)
+        for component in components:
+            newly_pruned.update(component)
+        newly_pruned.difference_update(self._pruned_cells)
         if not newly_pruned:
             return False
+
+        # One classification pass, without rebuilding the entire known map.
+        unknown_count = 0
+        known_free_count = 0
+        for position in newly_pruned:
+            state = observation.known_state(position)
+            if state is None or state is CellState.UNKNOWN:
+                unknown_count += 1
+            elif state is CellState.FREE:
+                known_free_count += 1
 
         self._before_pruning(observation, newly_pruned)
         self._pruned_cells.update(newly_pruned)
         self._prune_events += 1
         self._last_pruned_region_size = len(newly_pruned)
         self._total_pruned_region_cells += len(newly_pruned)
+        self._last_pruned_unknown_count = unknown_count
+        self._last_pruned_known_free_count = known_free_count
+        self._total_pruned_unknown_count += unknown_count
+        self._total_pruned_known_free_count += known_free_count
 
         # Pruning removes exploration targets, not DFS history. Invalidate a
         # stale in-flight route/pending move, but keep the original stack and
@@ -522,17 +485,26 @@ class CutDFS(ShortestBacktrackingDFS):
             "version": self.VERSION,
             "algorithm": self.name,
             "backtracking": "scheme_c_shortest_path",
-            "region_pruning": "cumulative_visibility_enclosed_region_pruning",
-            "region_detection": "flood_fill_over_cumulative_observation_footprint",
-            "unknown_interior_policy": "treat_as_pruned_after_visibility_enclosure_proof",
+            "region_pruning": "go_style_zero_liberty_pruning",
+            "region_detection": "single_exterior_flood_fill_over_cumulative_observation_footprint",
+            "go_liberty_rule": "capture_non_visible_cells_not_reachable_from_padded_exterior",
+            "known_free_fringe_rule": "capture_unvisited_known_free_cells_without_exterior_unknown_neighbors",
+            "pruning_boundary": "cumulative_observed_footprint_free_and_obstacle",
+            "trajectory_boundary": "not_used_for_enclosure_detection",
+            "legacy_route_loop_detection": "removed_unified_into_go_style_flood_fill",
+            "legacy_route_obstacle_loop_detection": "removed_unified_into_go_style_flood_fill",
             "pruned_cell_policy": "exclude_as_exploration_target_allow_known_free_bfs_transit",
             "current_branchpoint_policy": "continue_in_place_if_current_has_unpruned_pending_branch",
-            "trajectory_boundary": "not_required_for_enclosure_detection",
             "pruned_cell_count": len(self._pruned_cells),
             "prune_events": self._prune_events,
             "prune_checks": self._prune_checks,
             "last_pruned_region_size": self._last_pruned_region_size,
             "total_pruned_region_cells": self._total_pruned_region_cells,
+            "last_zero_liberty_component_count": self._last_zero_liberty_component_count,
+            "last_pruned_unknown_count": self._last_pruned_unknown_count,
+            "last_pruned_known_free_count": self._last_pruned_known_free_count,
+            "total_pruned_unknown_count": self._total_pruned_unknown_count,
+            "total_pruned_known_free_count": self._total_pruned_known_free_count,
             "pruning_scope": "private_known_map_and_cumulative_visibility_only",
             "return_navigation": "known_free_bfs_including_pruned_transit",
             "post_pruning_evacuation": "shortest_bfs_to_nearest_pending_dfs_ancestor",

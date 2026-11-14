@@ -23,7 +23,7 @@ _AGENT_A_FILL = "#FCE4E4"
 _AGENT_B_FILL = "#E1EEFF"
 _SHARED_EXPLORED_FILL = "#E9D5FF"
 _ROUTE_OUTLINE_COLOR = "#202733"
-_KNOWLEDGE_CMAP = ListedColormap(["#D8DEE9", "#F7F9FC", "#343A46", "#F59E0B"])
+_KNOWLEDGE_CMAP = ListedColormap(["#D8DEE9", "#F7F9FC", "#343A46"])
 _TRUTH_CMAP = ListedColormap(["#F7F9FC", "#343A46"])
 
 
@@ -92,16 +92,16 @@ def _draw_map_axes(
     else:
         axes.imshow(
             _knowledge_array(grid_map, known), cmap=_KNOWLEDGE_CMAP,
-            vmin=-1, vmax=2, interpolation="nearest", origin="upper", zorder=0,
+            vmin=-1, vmax=1, interpolation="nearest", origin="upper", zorder=0,
         )
-        boundary_positions = [p for p, state in known.items() if state is CellState.BOUNDARY]
-        if boundary_positions:
-            axes.scatter(
-                [p[0] for p in boundary_positions],
-                [p[1] for p in boundary_positions],
-                marker="x", s=24, c="#D97706", linewidths=1.2,
-                label="Observed boundary", zorder=4,
-            )
+        # Show observed out-of-map cells with the ordinary wall appearance.
+        # Ground-truth bounds here are renderer-only, never policy inputs.
+        for (x, y), state in known.items():
+            if state is CellState.OBSTACLE and not grid_map.is_in_bounds((x, y)):
+                axes.add_patch(Rectangle(
+                    (x - 0.5, y - 0.5), 1, 1,
+                    facecolor="#343A46", edgecolor="none", zorder=0,
+                ))
 
     _add_exploration_overlay(
         axes, known_a=known_a, known_b=known_b, panel_agent=panel_agent

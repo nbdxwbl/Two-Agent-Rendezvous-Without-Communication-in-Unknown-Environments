@@ -27,7 +27,10 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_SUMMARY_ROOT = PROJECT_ROOT / "results" / "batch_summaries"
 
 SUMMARY_FIELDS = [
-    "batch_name", "batch_fingerprint", "batch_status", "batch_started_at", "batch_finished_at", "case_index", "case_name",
+    "batch_name", "batch_fingerprint", "batch_status", "batch_execution_error_count",
+    "batch_simulation_success_count", "batch_simulation_failure_count",
+    "batch_simulation_unknown_count", "batch_simulation_success_rate",
+    "batch_started_at", "batch_finished_at", "case_index", "case_name",
     "run_id", "map_source", "map_category", "map_name", "map_fingerprint", "map_width", "map_height",
     "map_free_cells", "map_effective_blocked_ratio", "agent_a_algorithm",
     "agent_a_handedness", "agent_a_heading", "agent_b_algorithm",
@@ -36,7 +39,7 @@ SUMMARY_FIELDS = [
     "start_seed", "algorithm_seed",
     "agent_a_start", "agent_b_start", "initial_distance", "common_component_size_n",
     "two_n_steps", "max_steps", "steps", "steps_over_2n", "steps_over_2n_percent",
-    "status", "success", "final_distance", "elapsed_seconds", "started_at", "finished_at",
+    "execution_status", "status", "success", "final_distance", "elapsed_seconds", "started_at", "finished_at",
     "run_directory", "error",
 ]
 
@@ -167,6 +170,51 @@ def _get_nested(data: dict[str, Any], *keys: str, default: Any = "") -> Any:
     return value
 
 
+def _parse_success_value(value: Any) -> bool | None:
+    """Parse a recorded simulation outcome without conflating it with runner status."""
+    if isinstance(value, bool):
+        return value
+    if value is None or value == "":
+        return None
+    if isinstance(value, (int, float)) and value in (0, 1):
+        return bool(value)
+    if isinstance(value, str):
+        normalized = value.strip().lower()
+        if normalized in {"true", "1", "yes", "success"}:
+            return True
+        if normalized in {"false", "0", "no", "failed", "failure"}:
+            return False
+    return None
+
+
+def _batch_outcome_counts(rows: list[dict[str, Any]]) -> dict[str, int]:
+    """Count execution errors separately from actual rendezvous outcomes."""
+    counts = {
+        "execution_errors": 0,
+        "simulation_successes": 0,
+        "simulation_failures": 0,
+        "simulation_unknown": 0,
+    }
+    for row in rows:
+        if row.get("error") or row.get("execution_status") in {"error", "incomplete", "not_started"}:
+            counts["execution_errors"] += 1
+            continue
+        success = _parse_success_value(row.get("success"))
+        if success is None:
+            status = str(row.get("status") or "").strip().lower()
+            if status.startswith("success_"):
+                success = True
+            elif status in {"timeout", "unreachable", "failed", "failure"}:
+                success = False
+        if success is True:
+            counts["simulation_successes"] += 1
+        elif success is False:
+            counts["simulation_failures"] += 1
+        else:
+            counts["simulation_unknown"] += 1
+    return counts
+
+
 def row_from_result(index: int, config: dict[str, Any], run_dir: Path | None, error: str | None) -> tuple[dict[str, Any], Any]:
     metadata: dict[str, Any] = {}
     summary: dict[str, Any] = {}
@@ -223,6 +271,7 @@ def row_from_result(index: int, config: dict[str, Any], run_dir: Path | None, er
         "steps": steps,
         "steps_over_2n": ratio,
         "steps_over_2n_percent": ratio * 100 if ratio != "" else "",
+        "execution_status": ("error" if error else "completed" if summary else "incomplete" if metadata else "not_started"),
         "status": summary.get("status", metadata.get("status", "error" if error else "")),
         "success": summary.get("success", metadata.get("success", "")),
         "final_distance": summary.get("final_distance", metadata.get("final_distance", "")),
@@ -374,7 +423,6 @@ def run_batch(batch_config_path: str | Path) -> Path:
         cases, timestamp=timestamp, batch_fingerprint=batch_fingerprint
     )
     rows: list[dict[str, Any]] = []
-    failed = 0
     print("\n========== BATCH EXPERIMENT MANAGER ==========")
     print(f"批次：{batch_name}")
     print(f"实验总数：{len(cases)}")
@@ -403,7 +451,6 @@ def run_batch(batch_config_path: str | Path) -> Path:
                     run_dir = Path(run_from_config(temp_config))
                 except Exception as exc:  # Continue with later cases; record the failure in the batch table.
                     error = f"{type(exc).__name__}: {exc}"
-                    failed += 1
                     print(f"本组失败：{error}", file=sys.stderr)
                 row, _ = row_from_result(index, case, run_dir, error)
                 if not row.get("started_at"):
@@ -422,14 +469,31 @@ def run_batch(batch_config_path: str | Path) -> Path:
                 summary_handle.flush()
 
     batch_finished = utc_now()
-    batch_status = "completed_with_errors" if failed else "completed"
+    outcome_counts = _batch_outcome_counts(rows)
+    batch_status = "completed_with_errors" if outcome_counts["execution_errors"] else "completed"
+    known_outcomes = outcome_counts["simulation_successes"] + outcome_counts["simulation_failures"]
+    success_rate = (outcome_counts["simulation_successes"] / known_outcomes) if known_outcomes else ""
     for row in rows:
         row["batch_status"] = batch_status
+        row["batch_execution_error_count"] = outcome_counts["execution_errors"]
+        row["batch_simulation_success_count"] = outcome_counts["simulation_successes"]
+        row["batch_simulation_failure_count"] = outcome_counts["simulation_failures"]
+        row["batch_simulation_unknown_count"] = outcome_counts["simulation_unknown"]
+        row["batch_simulation_success_rate"] = success_rate
         row["batch_finished_at"] = batch_finished
     # Finalize the same CSV in place; no second summary file is created.
     write_summary(output, rows)
     print("\n========== BATCH FINISHED ==========")
-    print(f"总数：{len(rows)} | 成功：{len(rows) - failed} | 失败：{failed}")
+    recorded = outcome_counts["simulation_successes"] + outcome_counts["simulation_failures"]
+    rate_text = f"{success_rate * 100:.1f}%" if success_rate != "" else "N/A"
+    print(
+        f"实验总数：{len(rows)} | 仿真结果已记录：{recorded} | "
+        f"实际汇合成功：{outcome_counts['simulation_successes']} | "
+        f"实际汇合失败：{outcome_counts['simulation_failures']} | "
+        f"已知仿真结果成功率：{rate_text} | "
+        f"结果未知：{outcome_counts['simulation_unknown']} | "
+        f"程序执行异常：{outcome_counts['execution_errors']}"
+    )
     print(f"批次指纹：{batch_fingerprint}")
     print(f"汇总表：{output}")
     print("未启用断点续跑；没有创建 checkpoint 文件。批次汇总 CSV 在每组结束后追加一行。")

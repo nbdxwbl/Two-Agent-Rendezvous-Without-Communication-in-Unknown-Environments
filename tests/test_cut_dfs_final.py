@@ -38,7 +38,6 @@ def test_removed_algorithm_names_are_not_supported():
     names = supported_algorithm_names()
     assert "chat" not in names
     assert "cut_short_dfs" not in names
-    assert "corner_pro" not in names
     assert "conner_pro" not in names
 
 

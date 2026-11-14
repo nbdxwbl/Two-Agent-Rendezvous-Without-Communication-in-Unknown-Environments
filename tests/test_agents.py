@@ -16,8 +16,8 @@ def test_agents_keep_independent_private_maps():
     assert (1, 0) in agent_a.known_map
     assert (1, 0) not in agent_b.known_map
     assert (-1, 0) in agent_a.known_map
-    assert agent_a.known_map[(-1, 0)] is CellState.BOUNDARY
-    assert agent_b.known_map[(4, 2)] is CellState.BOUNDARY
+    assert agent_a.known_map[(-1, 0)] is CellState.OBSTACLE
+    assert agent_b.known_map[(4, 2)] is CellState.OBSTACLE
 
 
 def test_decision_view_is_a_private_defensive_snapshot():

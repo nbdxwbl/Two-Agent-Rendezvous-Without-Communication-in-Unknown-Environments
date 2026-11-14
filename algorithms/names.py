@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 _ALIASES = {
-    "corner_left": "corner",
-    "corner_right": "corner",
+    "edge_left": "edge",
+    "edge_right": "edge",
+    "explore_edge_left": "explore_edge",
+    "explore_edge_right": "explore_edge",
     "dfs_left": "dfs",
     "dfs_right": "dfs",
     "bfs_left": "bfs",
@@ -31,7 +33,7 @@ _ALIASES = {
 
 CANONICAL_ALGORITHMS = {
     "dfs", "bfs", "greedy", "short_dfs", "god", "random",
-    "demo", "wait", "cut_dfs", "corner",
+    "demo", "wait", "cut_dfs", "edge", "explore_edge",
 }
 
 
@@ -45,13 +47,13 @@ def handedness_from_alias(name: str) -> str | None:
     if value in {
         "dfs_left", "bfs_left", "greedy_left", "greedy_frontier_left",
         "short_dfs_left", "dfs_shortest_left", "dfs_shortest_backtracking_left",
-        "cut_dfs_left", "corner_left",
+        "cut_dfs_left", "edge_left", "explore_edge_left",
     }:
         return "left"
     if value in {
         "dfs_right", "bfs_right", "greedy_right", "greedy_frontier_right",
         "short_dfs_right", "dfs_shortest_right", "dfs_shortest_backtracking_right",
-        "cut_dfs_right", "corner_right",
+        "cut_dfs_right", "edge_right", "explore_edge_right",
     }:
         return "right"
     return None

@@ -46,7 +46,7 @@ def test_removed_policy_variants_are_rejected_by_config_validation():
         },
         "simulation": {"max_steps": 20},
     }
-    for removed_name in ("chat", "cut_short_dfs", "corner_pro", "conner_pro"):
+    for removed_name in ("chat", "cut_short_dfs", "conner_pro"):
         config = json.loads(json.dumps(base))
         config["algorithms"]["agent_a"]["name"] = removed_name
         config["algorithms"]["agent_b"]["name"] = removed_name

@@ -47,8 +47,8 @@ def test_observation_is_exactly_five_cells_and_reports_boundaries():
     ]
     states = {cell.position: cell.state for cell in observation.cells}
     assert states[(0, 0)] is CellState.FREE
-    assert states[(0, -1)] is CellState.BOUNDARY
-    assert states[(-1, 0)] is CellState.BOUNDARY
+    assert states[(0, -1)] is CellState.OBSTACLE
+    assert states[(-1, 0)] is CellState.OBSTACLE
     assert states[(1, 0)] is CellState.OBSTACLE
     assert states[(0, 1)] is CellState.FREE
 
@@ -120,7 +120,7 @@ def test_boundary_attempt_stays_in_place_and_is_recorded():
     assert record.result_a.outcome is ActionOutcome.BLOCKED_BOUNDARY
     assert record.result_a.block_reason == "BLOCKED_BOUNDARY"
     assert record.position_a_after == (0, 0)
-    assert simulator.agent_a.known_map[(-1, 0)] is CellState.BOUNDARY
+    assert simulator.agent_a.known_map[(-1, 0)] is CellState.OBSTACLE
     assert summary.status is SimulationStatus.TIMEOUT
     assert summary.agent_a["blocked_boundary_count"] == 1
 

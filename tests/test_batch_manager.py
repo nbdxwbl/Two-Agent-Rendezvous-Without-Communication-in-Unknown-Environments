@@ -14,6 +14,7 @@ from tools.batch_experiment_manager import (
     expand_cases,
     load_json,
     row_from_result,
+    _batch_outcome_counts,
 )
 from tools.deduplicate_results import _summary_file_info, manage_batch_summaries
 
@@ -89,6 +90,7 @@ def test_summary_row_has_steps_over_2n(tmp_path):
         'algorithms': {'agent_a': {'name': 'dfs'}, 'agent_b': {'name': 'bfs'}}
     }
     row, _ = row_from_result(1, config, run_dir, None)
+    assert row['execution_status'] == "completed"
     assert row['two_n_steps'] == 1400
     assert row['steps_over_2n'] == 0.25
     assert row['steps_over_2n_percent'] == 25.0
@@ -162,3 +164,18 @@ def test_batch_summary_uses_short_algorithm_labels_and_cut_dfs_diagnostics(tmp_p
     assert row["agent_a_pruned_cell_count"] == 12
     assert row["agent_a_prune_events"] == 2
     assert row["status"] == "success_diagonal"
+
+
+def test_batch_outcome_counts_separate_simulation_failures_from_execution_errors():
+    rows = [
+        {"success": True, "status": "success_adjacent", "error": ""},
+        {"success": False, "status": "timeout", "error": ""},
+        {"success": "", "status": "error", "error": "ValueError: runner failed"},
+        {"success": "", "status": "", "execution_status": "incomplete", "error": ""},
+    ]
+    assert _batch_outcome_counts(rows) == {
+        "execution_errors": 2,
+        "simulation_successes": 1,
+        "simulation_failures": 1,
+        "simulation_unknown": 0,
+    }

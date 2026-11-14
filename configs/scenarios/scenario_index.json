@@ -1,6 +1,6 @@
 {
   "index_schema_version": 1,
-  "scenario_count": 93,
+  "scenario_count": 94,
   "scenarios": [
     {
       "scenario_id": "S_328a84dd16f7",
@@ -47,6 +47,29 @@
       "sampling_policy": "uniform_component_then_uniform_cells",
       "map_fingerprint": "a46ffde017b98ae1e58fa16d940fc48e1fc23edc46d8cdcfe5e5294fdf1f17a9",
       "relative_path": "generated/random_walk_demo_map_30c610eda0ba/generated_random_walk_demo_map_30c610eda0ba_4conn_distinct_samecomp_seed2026_S_099f2f3a1837.json"
+    },
+    {
+      "scenario_id": "S_2e5a451351e8",
+      "map_source": "generated",
+      "map_id": "random_walk_demo_map_30c610eda0ba",
+      "map_width": 12,
+      "map_height": 10,
+      "agent_a_start": [
+        1,
+        4
+      ],
+      "agent_b_start": [
+        10,
+        5
+      ],
+      "start_seed": 2026,
+      "map_seed": 42,
+      "connectivity": 4,
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "sampling_policy": "uniform_component_then_uniform_cells",
+      "map_fingerprint": "a46ffde017b98ae1e58fa16d940fc48e1fc23edc46d8cdcfe5e5294fdf1f17a9",
+      "relative_path": "generated/random_walk_demo_map_30c610eda0ba/generated_random_walk_demo_map_30c610eda0ba_4conn_distinct_samecomp_seed2026_S_2e5a451351e8.json"
     },
     {
       "scenario_id": "S_3c621bea8cca",

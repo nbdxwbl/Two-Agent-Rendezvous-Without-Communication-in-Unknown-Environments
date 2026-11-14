@@ -72,7 +72,7 @@ class Simulator:
     synchronous decision and execution semantics.
     """
 
-    MODEL_VERSION = "1.3"
+    MODEL_VERSION = "1.4"
 
     @staticmethod
     def _component_size(grid_map: GridMap, start: Position) -> int:

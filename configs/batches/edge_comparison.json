@@ -1,6 +1,6 @@
 {
-  "batch_name": "corner_vs_cut_dfs",
-  "base_config": "configs/experiments/corner_dual_left_right.json",
+  "batch_name": "edge_vs_cut_dfs",
+  "base_config": "configs/experiments/edge_dual_left_right.json",
   "summary_root_dir": "results/batch_summaries",
   "maps": [
     {
@@ -41,11 +41,11 @@
     },
     {
       "agent_a": {
-        "name": "corner",
+        "name": "edge",
         "handedness": "left"
       },
       "agent_b": {
-        "name": "corner",
+        "name": "edge",
         "handedness": "right"
       }
     }

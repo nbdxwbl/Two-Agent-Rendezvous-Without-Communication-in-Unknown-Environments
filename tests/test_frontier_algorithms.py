@@ -227,7 +227,7 @@ def _run_private_map_policy(policy, free_cells, start, max_steps=500):
             if cell not in known:
                 version += 1
             if not (min_x <= cell[0] <= max_x and min_y <= cell[1] <= max_y):
-                known[cell] = CellState.BOUNDARY
+                known[cell] = CellState.OBSTACLE
             else:
                 known[cell] = (
                     CellState.FREE if cell in free_cells else CellState.OBSTACLE

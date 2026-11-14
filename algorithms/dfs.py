@@ -28,7 +28,7 @@ class DepthFirstExplorationPolicy(BaseAlgorithm):
     """
 
     name = "dfs"
-    VERSION = "1.0"
+    VERSION = "1.1"
 
     def __init__(
         self,
@@ -84,6 +84,74 @@ class DepthFirstExplorationPolicy(BaseAlgorithm):
             "wall_contacted": self._wall_contacted,
             "information_scope": "private_known_map_only",
         }
+
+    def _allow_initial_straight(
+        self,
+        observation: AgentObservation,
+        current: Position,
+        forward_target: Position,
+    ) -> bool:
+        """Hook for subclasses to veto the initial straight-ahead move.
+
+        The default keeps the original DFS behavior exactly. Specialized
+        policies can compare the information value of this move with other
+        locally available exploration moves before committing DFS state.
+        """
+        return True
+
+    def _allow_initial_alignment(
+        self,
+        observation: AgentObservation,
+        current: Position,
+        alignment_target: Position,
+    ) -> bool:
+        """Hook for subclasses to veto a wall-contact alignment move."""
+        return True
+
+    def _stop_initial_approach_at_explored(
+        self,
+        observation: AgentObservation,
+        current: Position,
+        forward_target: Position,
+    ) -> bool:
+        """Hook for policies that treat a previously explored cell as a limit.
+
+        The default is deliberately false to preserve the behavior of the
+        existing DFS, short_dfs, cut_dfs, and edge algorithms.
+        """
+        return False
+
+    def _stop_initial_approach_at_wall(
+        self,
+        observation: AgentObservation,
+        current: Position,
+    ) -> bool:
+        """Hook for policies that leave open-space cruising at any wall."""
+        return False
+
+    def _choose_frontier_candidate(
+        self,
+        observation: AgentObservation,
+        current: Position,
+        candidates: list[tuple[Action, Position]],
+    ) -> tuple[Action, Position]:
+        """Reapply the configured wall-side alignment at every new wall.
+
+        ``_wall_contacted`` only controls the initial straight-ahead approach;
+        it must not disable wall alignment for the rest of the exploration.
+        Match Edge's local decision: whenever a front wall is detected, prefer
+        its valid hand-alignment move if that move is an undiscovered candidate.
+        If no such candidate is available, preserve the ordinary L-F-R-B /
+        R-F-L-B candidate order.
+        """
+        _, alignment = wall_contact_decision(
+            observation, self._heading, self.handedness
+        )
+        if alignment is not None:
+            for candidate in candidates:
+                if candidate[0] is alignment:
+                    return candidate
+        return candidates[0]
 
     def _initialize(self, start: Position) -> None:
         if not self._stack:
@@ -143,21 +211,41 @@ class DepthFirstExplorationPolicy(BaseAlgorithm):
             contacted, alignment_action = wall_contact_decision(
                 observation, self._heading, self.handedness
             )
-            if not contacted and forward_state is CellState.FREE and forward_target not in self._approach_seen:
-                if forward_target not in self._discovered and not observation.has_visited(forward_target):
-                    self._discovered.add(forward_target)
-                    self._parent[forward_target] = current
-                    self._pending = (current, forward_target, "descend")
-                    self._approach_seen.add(forward_target)
-                    return self._heading
-                # A known loop/revisited cell prevents an endless straight run.
-                self._wall_contacted = True
+            if not contacted and forward_state is CellState.FREE:
+                if self._stop_initial_approach_at_wall(observation, current):
+                    self._wall_contacted = True
+                elif forward_target in self._approach_seen:
+                    if self._stop_initial_approach_at_explored(
+                        observation, current, forward_target
+                    ):
+                        self._wall_contacted = True
+                elif (
+                    forward_target not in self._discovered
+                    and not observation.has_visited(forward_target)
+                ):
+                    if self._allow_initial_straight(
+                        observation, current, forward_target
+                    ):
+                        self._discovered.add(forward_target)
+                        self._parent[forward_target] = current
+                        self._pending = (current, forward_target, "descend")
+                        self._approach_seen.add(forward_target)
+                        return self._heading
+                else:
+                    # A known loop/revisited cell prevents an endless straight run.
+                    self._wall_contacted = True
             elif contacted:
                 self._wall_contacted = True
                 if alignment_action is not None:
                     adx, ady = ACTION_DELTAS[alignment_action]
                     alignment_target = (current[0] + adx, current[1] + ady)
-                    if alignment_target not in self._discovered and not observation.has_visited(alignment_target):
+                    if (
+                        alignment_target not in self._discovered
+                        and not observation.has_visited(alignment_target)
+                        and self._allow_initial_alignment(
+                            observation, current, alignment_target
+                        )
+                    ):
                         self._discovered.add(alignment_target)
                         self._parent[alignment_target] = current
                         self._pending = (current, alignment_target, "descend")
@@ -174,7 +262,9 @@ class DepthFirstExplorationPolicy(BaseAlgorithm):
         candidates = local_frontier_candidates(candidates)
 
         if candidates:
-            action, target = candidates[0]
+            action, target = self._choose_frontier_candidate(
+                observation, current, candidates
+            )
             self._discovered.add(target)
             self._parent[target] = current
             self._pending = (current, target, "descend")

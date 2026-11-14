@@ -100,7 +100,10 @@ class ExperimentConfig:
             if heading not in _ALLOWED_HEADINGS:
                 raise ValueError(f"algorithms.{agent}.initial_heading must be one of {sorted(_ALLOWED_HEADINGS)}.")
             canonical_name = canonical_algorithm_name(name)
-            if canonical_name in {"bfs", "dfs", "greedy", "short_dfs", "cut_dfs", "corner"}:
+            if canonical_name in {
+                "bfs", "dfs", "greedy", "short_dfs", "cut_dfs", "edge",
+                "explore_edge",
+            }:
                 handedness = spec.get("handedness")
                 if handedness is not None and handedness not in {"left", "right"}:
                     raise ValueError(f"algorithms.{agent}.handedness must be 'left' or 'right'.")

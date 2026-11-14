@@ -7,7 +7,8 @@ from algorithms.dfs import DepthFirstExplorationPolicy, LeftPriorityDFS, RightPr
 from algorithms.greedy_frontier import GreedyFrontierExplorationPolicy
 from algorithms.shortest_backtracking_dfs import ShortestBacktrackingDFS
 from algorithms.cut_dfs import CutDFS
-from algorithms.corner import Corner
+from algorithms.edge import Edge
+from algorithms.explore_edge import ExploreEdge
 from algorithms.wait import WaitPolicy
 
 __all__ = [
@@ -22,6 +23,7 @@ __all__ = [
     "GreedyFrontierExplorationPolicy",
     "ShortestBacktrackingDFS",
     "CutDFS",
-    "Corner",
+    "Edge",
+    "ExploreEdge",
     "WaitPolicy",
 ]
