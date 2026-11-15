@@ -18,3 +18,5 @@ Preview or run a batch with:
 python -m tools.batch_experiment_manager --config configs/batches/example_batch.json --list-only
 python -m tools.batch_experiment_manager --config configs/batches/example_batch.json
 ```
+
+Away profiles: `experiments/away_dual_left_right.json` and `experiments/away_random_medium_48_seed2026.json`. Compare Away with ExploreEdge using `batches/away_comparison.json` (12 cases). Counting and tie semantics are in the algorithm table of `README_CONFIG_CN.md`.

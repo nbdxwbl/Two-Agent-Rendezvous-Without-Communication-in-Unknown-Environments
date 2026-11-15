@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 _ALIASES = {
+    "away_left": "away",
+    "away_right": "away",
     "edge_left": "edge",
     "edge_right": "edge",
     "explore_edge_left": "explore_edge",
@@ -15,6 +17,12 @@ _ALIASES = {
     "greedy_frontier_right": "greedy",
     "greedy_left": "greedy",
     "greedy_right": "greedy",
+    "info_frontier": "info",
+    "info_left": "info",
+    "info_right": "info",
+    "lat_frontier": "lat",
+    "lat_left": "lat",
+    "lat_right": "lat",
     "short_dfs_left": "short_dfs",
     "short_dfs_right": "short_dfs",
     "cut_dfs_left": "cut_dfs",
@@ -33,7 +41,8 @@ _ALIASES = {
 
 CANONICAL_ALGORITHMS = {
     "dfs", "bfs", "greedy", "short_dfs", "god", "random",
-    "demo", "wait", "cut_dfs", "edge", "explore_edge",
+    "demo", "wait", "cut_dfs", "edge", "explore_edge", "away",
+    "info", "lat",
 }
 
 
@@ -46,14 +55,18 @@ def handedness_from_alias(name: str) -> str | None:
     value = str(name).strip().lower()
     if value in {
         "dfs_left", "bfs_left", "greedy_left", "greedy_frontier_left",
+        "info_left",
+        "lat_left",
         "short_dfs_left", "dfs_shortest_left", "dfs_shortest_backtracking_left",
-        "cut_dfs_left", "edge_left", "explore_edge_left",
+        "cut_dfs_left", "edge_left", "explore_edge_left", "away_left",
     }:
         return "left"
     if value in {
         "dfs_right", "bfs_right", "greedy_right", "greedy_frontier_right",
+        "info_right",
+        "lat_right",
         "short_dfs_right", "dfs_shortest_right", "dfs_shortest_backtracking_right",
-        "cut_dfs_right", "edge_right", "explore_edge_right",
+        "cut_dfs_right", "edge_right", "explore_edge_right", "away_right",
     }:
         return "right"
     return None

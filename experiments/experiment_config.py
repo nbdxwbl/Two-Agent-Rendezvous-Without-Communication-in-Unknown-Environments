@@ -101,12 +101,23 @@ class ExperimentConfig:
                 raise ValueError(f"algorithms.{agent}.initial_heading must be one of {sorted(_ALLOWED_HEADINGS)}.")
             canonical_name = canonical_algorithm_name(name)
             if canonical_name in {
-                "bfs", "dfs", "greedy", "short_dfs", "cut_dfs", "edge",
-                "explore_edge",
+                "bfs", "dfs", "greedy", "info", "lat", "short_dfs", "cut_dfs", "edge",
+                "explore_edge", "away",
             }:
                 handedness = spec.get("handedness")
                 if handedness is not None and handedness not in {"left", "right"}:
                     raise ValueError(f"algorithms.{agent}.handedness must be 'left' or 'right'.")
+            if canonical_name == "lat":
+                for field, default in (
+                    ("lookahead", 3),
+                    ("beam_width", 16),
+                    ("candidate_limit", 12),
+                ):
+                    value = spec.get(field, default)
+                    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                        raise ValueError(
+                            f"algorithms.{agent}.{field} must be a positive integer."
+                        )
             if canonical_name == "demo" and str(spec.get("action", "")).lower() not in {"up", "right", "down", "left", "wait"}:
                 raise ValueError(f"algorithms.{agent}.action must be up, right, down, left, or wait for demo.")
         god_a = canonical_algorithm_name(str(algorithms["agent_a"]["name"])) == "god"

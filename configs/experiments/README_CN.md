@@ -13,3 +13,7 @@ python -m examples.run_experiment --config configs/experiments/<配置文件>.js
 运行前确认地图数据位于项目约定目录，且 JSON 中的地图名称、类别与本机文件一致。
 `explore_edge_rooms_16_48_seed2031.json` 用于复现 rooms_16_48 上的 ExploreEdge 局部转向回归场景。
 `explore_edge_random_low_32_seed2028.json` 用于复现 random_low_32 上的 ExploreEdge 空旷直行回归场景。
+
+`away_dual_left_right.json` 为 Away 双智能体示例；`away_random_medium_48_seed2026.json` 用于 random_medium_48、seed2026、A右/up 与 B左/down 的实验。规则与计数口径统一见上面的配置总表。
+
+`greedy_L_vs_wait.json`、`info_L_vs_wait.json`、`lat_L_vs_wait.json` 分别用于 Waiting for Mom 中 Greedy、Info、Lat 搜索者对固定等待者的单次实验。三种策略的相同地图/起点种子批量对照见 `configs/batches/waiting_for_mom_frontier_comparison.json`。

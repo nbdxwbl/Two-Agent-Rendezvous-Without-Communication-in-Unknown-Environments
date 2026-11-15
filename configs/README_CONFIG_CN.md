@@ -85,8 +85,11 @@ A、B 分别创建独立的算法实例。`name` 使用下表中的算法名称�
 | `cut_dfs` | 最短回溯 DFS + 围棋式零气剪枝 | 基于累计可见 FREE/墙壁进行单次外部洪水填充，捕获封闭未知区域及无外部未知邻居的未访问 FREE 格；无独立轨迹成环判断；剪枝后按原回溯策略撤离，已知 FREE 剪枝格仍可作为 BFS 通路 | `handedness`、`initial_heading` |
 | `edge` | `cut_dfs` 原样继承 + 外圈巡游保底 | 探索返回 WAIT 后，从已知 FREE 图外部进行洪水填充（墙和未知格可过水），构建闭合外圈路线；BFS 前往最近路线格，按左右手反向巡游；不读取边界标记、真实地图或对方信息 | `handedness`、`initial_heading` |
 | `explore_edge` | 探索增强型 Edge（v2.2） | 独立继承 `edge`，保留其剪枝、BFS 回溯、外围入口最短路径和外围贴墙保底。局部探索只增加两项规则：八邻域无已知墙壁、前方格已知 FREE 且不属于此前已探索区域时保持当前朝向直行；前方遇到此前已探索区域时，沿累计已知 FREE 区域的空间边界、按指定手侧行走，而不是沿实际移动轨迹行走。边界跟随状态在失去前方及手侧接触时清除；不使用新增视野数量评分，地图边缘与普通墙壁完全一致；其他候选选择恢复原有左右优先顺序 | `handedness`、`initial_heading` |
+| `away` | `explore_edge` + 正面障碍触发的较少探索侧转向 | 完整继承探索、剪枝、回溯、撤离和外圈保底；只有前方格确认为 OBSTACLE 时才比较两侧私有已观测 FREE 格数量，沿分界线两侧数量较少的一侧转向；数量相同时调用原 ExploreEdge/Edge 默认转向；侧面、背面和对角墙不触发 Away 判断，也不保持局部墙手侧；没有正面障碍时保留 ExploreEdge 的已探索区域边界规则，并在前方存在合法新分支时优先直行；偏好转向不可用时改走另一合法切向，两个切向均不可用则保留父类候选或 CutDFS 回溯；进入 edge 保底后不再进行半平面判断，完整沿用原 Edge 外圈巡航 | `handedness`（平局与保底默认手侧）、`initial_heading`；无额外必填参数 |
 | `bfs` | 左右优先广度优先探索 | 使用 BFS 队列管理已发现节点，按左右偏好确定邻居顺序，并在自身已知地图上规划到待处理目标的路径 | `handedness`、`initial_heading` |
 | `greedy` | 贪心最近前沿搜索 | 在自身已知可通行图中选择距离最近的前沿格；到达目标或目标不再是前沿时重新规划 | `handedness`、`initial_heading` |
+| `info` | Information-gain-per-cost 前沿搜索 | 对每个可达的未访问已知 FREE 前沿格计算 `gain = UNKNOWN 正交邻格数`，再计算 `score = gain / (已知地图最短距离 + 1)`；选择得分最高的目标，并通过已知 FREE 图上的最短路径前往。若没有前沿，则回退搜索最近的未访问已知 FREE 格；UNKNOWN 邻格只计作潜在信息收益，不视为可通行 | `handedness`、`initial_heading` |
+| `lat` | 短视野最小延迟前沿搜索 | 从当前可达前沿中选取最近的至多 `candidate_limit` 个候选，通过有限宽度束搜索规划最多 `lookahead` 个目标；最小化候选前沿的预计首次到达时间之和，路径中提前经过的候选前沿也计为已到达。若没有前沿，则回退搜索剩余未访问的已知 FREE 格。该方法是在线短视野启发式，不保证全局最优 | `handedness`、`initial_heading`；可选 `lookahead`（默认 3）、`beam_width`（默认 16）、`candidate_limit`（默认 12） |
 | `random` | 随机游走基线 | 从当前局部观测中已知可通行的四邻格里均匀随机选择，允许重复访问；没有候选邻格时等待 | 无方向参数 |
 | `wait` | 原地等待基线 | 每轮均执行等待动作，不主动探索 | 无方向参数 |
 | `demo` | 固定动作测试策略 | 每轮重复执行配置中指定的固定动作，用于流程和功能测试 | 必填 `action`，取值为 `up`、`right`、`down`、`left` 或 `wait` |
@@ -94,9 +97,11 @@ A、B 分别创建独立的算法实例。`name` 使用下表中的算法名称�
 
 方向型算法的 `handedness` 为 `left` 或 `right`；`initial_heading` 为 `up`、`right`、`down` 或 `left`，默认值为 `up`。左右优先级相对于智能体当前朝向定义。`random`、`wait`、`demo` 和 `god` 不使用左右优先探索参数。
 
-算法结果目录使用算法短名称及手性后缀，例如 `edge_R__edge_L`。算法名称别名会被规范化为短名；例如 `edge_left` 会规范为 `edge`，`cut_dfs_right` 会规范为 `cut_dfs`，`explore_edge_left` 会规范为 `explore_edge`。
+算法结果目录使用算法短名称及手性后缀，例如 `edge_R__edge_L`。算法名称别名会被规范化为短名；例如 `edge_left` 会规范为 `edge`，`cut_dfs_right` 会规范为 `cut_dfs`，`explore_edge_left` 会规范为 `explore_edge`，`away_left` / `away_right` 会规范为 `away`（结果标签 `away_L` / `away_R` 始终代表配置默认手性，不代表每一步实际选择的转向方向）。
 
 两个智能体分别创建独立策略实例，只维护各自已解锁的地图、访问记录和剪枝状态；不共享位置、地图、轨迹或计划。算法中的 BFS 只使用对应智能体自己已知的地图。
+
+新增配置入口：`configs/experiments/away_dual_left_right.json`、`configs/experiments/away_random_medium_48_seed2026.json`；批量对比使用 `configs/batches/away_comparison.json`（3 张地图 × 2 算法对 × 2 种子 = 12 组，默认 `2n` 步数上限）。Waiting for Mom 的 Greedy/Info/Lat 对照配置为 `configs/experiments/greedy_L_vs_wait.json`、`configs/experiments/info_L_vs_wait.json`、`configs/experiments/lat_L_vs_wait.json`；三者的批量公平对比配置为 `configs/batches/waiting_for_mom_frontier_comparison.json`（3 张地图 × 3 种算法 × 5 个起点种子 = 45 组）。
 
 ### 2.4 `simulation`
 

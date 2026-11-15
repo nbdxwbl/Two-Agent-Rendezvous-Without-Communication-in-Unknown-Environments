@@ -17,10 +17,13 @@ from typing import Any
 from algorithms.bfs import BreadthFirstExplorationPolicy
 from algorithms.dfs import DepthFirstExplorationPolicy
 from algorithms.greedy_frontier import GreedyFrontierExplorationPolicy
+from algorithms.info_frontier import InformationGainFrontierPolicy
+from algorithms.latency_frontier import LatencyFrontierPolicy
 from algorithms.shortest_backtracking_dfs import ShortestBacktrackingDFS
 from algorithms.cut_dfs import CutDFS
 from algorithms.edge import Edge
 from algorithms.explore_edge import ExploreEdge
+from algorithms.away import Away
 from algorithms.wait import WaitPolicy
 from algorithms.names import canonical_algorithm_name, handedness_from_alias
 from algorithms.random_walk import RandomWalkPolicy
@@ -174,6 +177,19 @@ def _make_policy(
             handedness=str(handedness),
             initial_heading=str(spec.get("initial_heading", "up")),
         )
+    if name == "info":
+        return InformationGainFrontierPolicy(
+            handedness=str(handedness),
+            initial_heading=str(spec.get("initial_heading", "up")),
+        )
+    if name == "lat":
+        return LatencyFrontierPolicy(
+            handedness=str(handedness),
+            initial_heading=str(spec.get("initial_heading", "up")),
+            lookahead=int(spec.get("lookahead", 3)),
+            beam_width=int(spec.get("beam_width", 16)),
+            candidate_limit=int(spec.get("candidate_limit", 12)),
+        )
     if name == "bfs":
         return BreadthFirstExplorationPolicy(
             handedness=str(handedness),
@@ -199,6 +215,11 @@ def _make_policy(
             handedness=str(handedness),
             initial_heading=str(spec.get("initial_heading", "up")),
         )
+    if name == "away":
+        return Away(
+            handedness=str(handedness),
+            initial_heading=str(spec.get("initial_heading", "up")),
+        )
     if name == "explore_edge":
         return ExploreEdge(
             handedness=str(handedness),
@@ -206,7 +227,7 @@ def _make_policy(
         )
     raise ValueError(
         f"Unsupported algorithm {raw_name!r}. Available short names: "
-        "dfs, bfs, greedy, short_dfs, cut_dfs, edge, explore_edge, god, random, demo, wait."
+        "dfs, bfs, greedy, info, lat, short_dfs, cut_dfs, edge, explore_edge, away, god, random, demo, wait."
     )
 
 

@@ -11,8 +11,11 @@ A grid-based simulator for two agents that rendezvous using independent local ob
 | `cut_dfs` | `short_dfs` + strict enclosed-region pruning + shortest known-map evacuation | `handedness`, `initial_heading` |
 | `edge` | `cut_dfs` + BFS approach to the flood-derived outer-face walk + hand-following fallback | `handedness`, `initial_heading` |
 | `explore_edge` | `edge` + open-space straight continuation + explored-area boundary following | `handedness`, `initial_heading` |
+| `away` | `explore_edge` + compare explored half-planes only when a front wall blocks forward motion; otherwise no physical wall-following and continue straight when legal | `handedness`, `initial_heading` |
 | `bfs` | Left/right-priority breadth-first exploration | `handedness`, `initial_heading` |
 | `greedy` | Greedy nearest-frontier search | `handedness`, `initial_heading` |
+| `info` | Information-gain-per-cost frontier search; scores the number of adjacent UNKNOWN cells against known-map travel distance, then falls back to remaining unvisited known-free cells | `handedness`, `initial_heading` |
+| `lat` | Bounded beam search over short frontier sequences; minimizes predicted first-arrival latency of candidate frontiers | `handedness`, `initial_heading`; optional `lookahead`, `beam_width`, `candidate_limit` |
 | `god` | Full-information centralized BFS oracle | Both agents must use it |
 | `random` | Random walk | — |
 | `demo` | Fixed-action test policy | `action` required |
@@ -28,6 +31,12 @@ python -m examples.run_experiment --config configs/experiments/dfs_shortest_back
 python -m examples.run_experiment --config configs/experiments/cut_dfs_dual_left_right.json
 python -m examples.run_experiment --config configs/experiments/edge_dual_left_right.json
 python -m examples.run_experiment --config configs/experiments/explore_edge_dual_left_right.json
+python -m examples.run_experiment --config configs/experiments/away_dual_left_right.json
+python -m examples.run_experiment --config configs/experiments/greedy_L_vs_wait.json
+python -m examples.run_experiment --config configs/experiments/info_L_vs_wait.json
+python -m examples.run_experiment --config configs/experiments/lat_L_vs_wait.json
+python -m tools.batch_experiment_manager --config configs/batches/waiting_for_mom_frontier_comparison.json
+python -m examples.run_experiment --config configs/experiments/away_random_medium_48_seed2026.json
 python -m examples.run_experiment --config configs/experiments/explore_edge_random_low_32_seed2028.json
 python -m examples.run_experiment --config configs/experiments/explore_edge_random_low_32_seed2026.json
 python -m tools.batch_experiment_manager --config configs/batches/example_batch.json

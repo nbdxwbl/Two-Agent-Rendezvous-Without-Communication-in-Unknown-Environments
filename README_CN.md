@@ -11,8 +11,11 @@
 | `cut_dfs` | `short_dfs` + 严格封闭区域剪枝 + BFS 最短出口撤离 | `handedness`、`initial_heading` |
 | `edge` | `cut_dfs` + 最近已知外围入口 BFS + 外围贴墙保底 | `handedness`、`initial_heading` |
 | `explore_edge` | `edge` + 空旷区域直行 + 已探索区域边界跟随 | `handedness`、`initial_heading` |
+| `away` | `explore_edge` + 仅当前方遇墙时比较两侧已探索区域；无正面障碍时不贴物理墙，畅通则直行 | `handedness`、`initial_heading` |
 | `bfs` | 左右优先广度优先探索 | `handedness`、`initial_heading` |
 | `greedy` | 贪心最近前沿搜索 | `handedness`、`initial_heading` |
+| `info` | Information-gain-per-cost：按前沿格相邻未知格数量与已知地图路径距离的比值选择目标；无前沿时回退到最近未访问已知 FREE 格 | `handedness`、`initial_heading` |
+| `lat` | Latency-aware frontier：通过有限宽度束搜索规划短前沿序列，降低候选前沿的预计首次到达时间 | `handedness`、`initial_heading`；可选 `lookahead`、`beam_width`、`candidate_limit` |
 | `god` | 全知集中式 BFS 对照上界 | A/B 必须同时使用 |
 | `random` | 随机游走 | 无 |
 | `demo` | 固定动作测试策略 | 必填 `action` |
@@ -28,6 +31,12 @@ python -m examples.run_experiment --config configs/experiments/dfs_shortest_back
 python -m examples.run_experiment --config configs/experiments/cut_dfs_dual_left_right.json
 python -m examples.run_experiment --config configs/experiments/edge_dual_left_right.json
 python -m examples.run_experiment --config configs/experiments/explore_edge_dual_left_right.json
+python -m examples.run_experiment --config configs/experiments/away_dual_left_right.json
+python -m examples.run_experiment --config configs/experiments/greedy_L_vs_wait.json
+python -m examples.run_experiment --config configs/experiments/info_L_vs_wait.json
+python -m examples.run_experiment --config configs/experiments/lat_L_vs_wait.json
+python -m tools.batch_experiment_manager --config configs/batches/waiting_for_mom_frontier_comparison.json
+python -m examples.run_experiment --config configs/experiments/away_random_medium_48_seed2026.json
 python -m examples.run_experiment --config configs/experiments/explore_edge_random_low_32_seed2028.json
 python -m examples.run_experiment --config configs/experiments/explore_edge_random_low_32_seed2026.json
 python -m tools.batch_experiment_manager --config configs/batches/example_batch.json

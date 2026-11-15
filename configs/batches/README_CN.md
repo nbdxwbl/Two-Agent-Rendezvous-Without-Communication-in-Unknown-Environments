@@ -21,6 +21,8 @@ python -m tools.batch_experiment_manager --config configs/batches/example_batch.
 python -m tools.batch_experiment_manager --config configs/batches/example_batch.json
 ```
 
+`away_comparison.json` 提供 Away 与 ExploreEdge 对照：3 张地图、2 个算法对、2 个起点种子，共 12 组；使用相同地图和种子，步数上限为 `2n`。预览或运行时将上述命令中的配置名替换为 `away_comparison.json`。
+
 ## 输出规则
 
 每次批量运行只生成一份 CSV 汇总文件，默认保存到 `results/batch_summaries/`。文件名由最终展开后的实验参数自动生成，包含算法组合、A/B 初始朝向、地图范围、起点种子范围或数量、算法种子范围或数量、步数上限、实验组数、时间戳和参数指纹。CSV 格式保持不变，可直接用 Excel 打开。

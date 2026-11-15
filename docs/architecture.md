@@ -62,6 +62,8 @@ Policy A selects action      Policy B selects action
 - `algorithms/dfs.py`: original left/right-priority online DFS with a parent stack.
 - `algorithms/bfs.py`: left/right-priority online BFS with known-map shortest-path navigation.
 - `algorithms/greedy_frontier.py` (`greedy`): nearest reachable known-frontier navigation; no DFS stack.
+- `algorithms/info_frontier.py` (`info`): ranks reachable unvisited frontiers by adjacent UNKNOWN information gain divided by known-map travel cost, then falls back to remaining unvisited known-FREE cells.
+- `algorithms/latency_frontier.py` (`lat`): bounded beam search over short frontier sequences, minimizing predicted first-arrival latency using only the private known-FREE map.
 - `algorithms/shortest_backtracking_dfs.py` (`short_dfs`): Scheme-C shortest-path return to a pending ancestor, then nearest-frontier fallback.
 - `algorithms/cut_dfs.py` (`cut_dfs`): `short_dfs` plus strict flood-fill pruning and a shortest known-map evacuation route to an unpruned exit before newly enclosed cells are masked.
 - `algorithms/edge.py` (`edge`): the final `cut_dfs` policy plus shortest return to the nearest globally pending branch on the agent's private physical-free map. When exploration first returns `WAIT`, it uses BFS to reach the nearest reachable known-FREE cell adjacent to an explicitly observed `BOUNDARY` marker, then follows that outer boundary with the configured hand side. Opposite hand sides traverse the same simple perimeter in opposite directions (clockwise/counterclockwise from a common external view), without requiring compass directions. It never uses coordinate extrema, map dimensions, the true map, or the other agent's state; if no reachable observed boundary access exists, it waits rather than guessing.
