@@ -8,7 +8,7 @@ from algorithms.base_algorithm import BaseAlgorithm
 from algorithms.directional_search import (
     action_between,
     known_free_neighbors,
-    normalize_heading,
+    sample_initial_heading,
     local_frontier_candidates,
     wall_contact_decision,
     ACTION_DELTAS,
@@ -33,20 +33,26 @@ class DepthFirstExplorationPolicy(BaseAlgorithm):
     def __init__(
         self,
         handedness: str = "left",
-        initial_heading: Action | str = Action.UP,
     ) -> None:
         if handedness not in {"left", "right"}:
             raise ValueError("handedness must be 'left' or 'right'")
         self.handedness = handedness
-        self.initial_heading = normalize_heading(initial_heading)
         self.reset()
 
     def reset(self, seed: int | None = None) -> None:
+        self.initial_heading = sample_initial_heading(seed)
         self._heading = self.initial_heading
         self._stack: list[Position] = []
+        # O(1) position -> stack-index lookup for backtrack reconciliation.
+        # The list remains the canonical ordered DFS path; this index is kept
+        # in sync by the helpers below.  Detect list replacement as a safety
+        # net for existing tests/extensions that assign ``_stack`` directly.
+        self._stack_index: dict[Position, int] = {}
+        self._stack_index_source = self._stack
         self._parent: dict[Position, Position | None] = {}
         self._discovered: set[Position] = set()
         self._pending: tuple[Position, Position, str] | None = None
+        self._pending_reconciled_step: int | None = None
         self._complete = False
         self._wall_contacted = False
         self._approach_seen: set[Position] = set()
@@ -153,9 +159,42 @@ class DepthFirstExplorationPolicy(BaseAlgorithm):
                     return candidate
         return candidates[0]
 
+    def _ensure_stack_index(self) -> None:
+        """Synchronize the auxiliary index if external code replaced the list."""
+        if self._stack_index_source is not self._stack:
+            self._stack_index = {position: index for index, position in enumerate(self._stack)}
+            self._stack_index_source = self._stack
+
+    def _set_stack(self, positions: list[Position]) -> None:
+        """Replace the DFS path and rebuild its index (rare recovery/route event)."""
+        self._stack = list(positions)
+        self._stack_index = {position: index for index, position in enumerate(self._stack)}
+        self._stack_index_source = self._stack
+
+    def _append_stack(self, position: Position) -> None:
+        self._ensure_stack_index()
+        self._stack_index[position] = len(self._stack)
+        self._stack.append(position)
+
+    def _truncate_stack(self, last_index: int) -> None:
+        """Keep stack[0:last_index+1], updating only the removed suffix."""
+        self._ensure_stack_index()
+        if last_index < 0:
+            self._set_stack([])
+            return
+        if last_index >= len(self._stack) - 1:
+            return
+        for position in self._stack[last_index + 1:]:
+            self._stack_index.pop(position, None)
+        del self._stack[last_index + 1:]
+
+    def _stack_position_index(self, position: Position) -> int | None:
+        self._ensure_stack_index()
+        return self._stack_index.get(position)
+
     def _initialize(self, start: Position) -> None:
         if not self._stack:
-            self._stack = [start]
+            self._set_stack([start])
             self._parent[start] = None
             self._discovered.add(start)
             self._approach_seen.add(start)
@@ -167,12 +206,19 @@ class DepthFirstExplorationPolicy(BaseAlgorithm):
         if current == target:
             if kind == "descend":
                 if not self._stack or self._stack[-1] != target:
-                    if origin not in self._stack:
-                        self._stack = [origin]
-                    self._stack.append(target)
+                    # In the normal descend case origin is the stack top.  The
+                    # index fallback preserves the defensive legacy behavior.
+                    if not self._stack or self._stack[-1] != origin:
+                        if self._stack_position_index(origin) is None:
+                            self._set_stack([origin])
+                    self._append_stack(target)
             elif kind == "backtrack":
-                if current in self._stack:
-                    self._stack = self._stack[: self._stack.index(current) + 1]
+                if len(self._stack) >= 2 and self._stack[-2] == current:
+                    self._truncate_stack(len(self._stack) - 2)
+                else:
+                    index = self._stack_position_index(current)
+                    if index is not None:
+                        self._truncate_stack(index)
             self._pending = None
         elif current == origin:
             # A selected known-free move should normally succeed. If the
@@ -183,7 +229,7 @@ class DepthFirstExplorationPolicy(BaseAlgorithm):
             self._pending = None
         else:
             # Defensive recovery if an external test harness relocates agent.
-            self._stack = [current]
+            self._set_stack([current])
             self._parent.setdefault(current, None)
             self._discovered.add(current)
             self._pending = None
@@ -191,14 +237,25 @@ class DepthFirstExplorationPolicy(BaseAlgorithm):
     def select_action(self, observation: AgentObservation) -> Action:
         current = observation.position
         self._initialize(current)
-        self._reconcile_pending(current)
+        observation_step = getattr(observation, "step", None)
+        if observation_step is not None and self._pending_reconciled_step == observation_step:
+            # CutDFS reconciles before pruning; skip the duplicate inherited
+            # reconciliation for this same observation only.
+            self._pending_reconciled_step = None
+        else:
+            self._reconcile_pending(current)
+            self._pending_reconciled_step = None
 
-        if current not in self._stack:
-            self._stack = [current]
-            self._parent.setdefault(current, None)
-            self._discovered.add(current)
-        elif self._stack[-1] != current:
-            self._stack = self._stack[: self._stack.index(current) + 1]
+        # The overwhelmingly common case is already the stack top.  Check it
+        # first so ordinary DFS decisions are O(1), not a full list scan.
+        if not self._stack or self._stack[-1] != current:
+            index = self._stack_position_index(current)
+            if index is None:
+                self._set_stack([current])
+                self._parent.setdefault(current, None)
+                self._discovered.add(current)
+            else:
+                self._truncate_stack(index)
 
 
         # Phase 1: preserve the initial heading until the preferred hand-side
@@ -297,10 +354,10 @@ class DepthFirstExplorationPolicy(BaseAlgorithm):
 
 # Explicit names are convenient for configuration files and experiment tables.
 class LeftPriorityDFS(DepthFirstExplorationPolicy):
-    def __init__(self, initial_heading: Action | str = Action.UP) -> None:
-        super().__init__(handedness="left", initial_heading=initial_heading)
+    def __init__(self) -> None:
+        super().__init__(handedness="left")
 
 
 class RightPriorityDFS(DepthFirstExplorationPolicy):
-    def __init__(self, initial_heading: Action | str = Action.UP) -> None:
-        super().__init__(handedness="right", initial_heading=initial_heading)
+    def __init__(self) -> None:
+        super().__init__(handedness="right")

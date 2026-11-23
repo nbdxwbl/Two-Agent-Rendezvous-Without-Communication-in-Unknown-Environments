@@ -1,10 +1,8 @@
 {
-  "batch_name": "waiting_for_mom_greedy_info_lat_comparison",
   "base_config": "configs/experiments/greedy_L_vs_wait.json",
   "summary_root_dir": "results/batch_summaries",
   "maps": [
     {
-      "name": "maze_corridor1_32",
       "map": {
         "source": "movingai",
         "category": "maze",
@@ -12,7 +10,6 @@
       }
     },
     {
-      "name": "random_low_32",
       "map": {
         "source": "movingai",
         "category": "random",
@@ -20,7 +17,6 @@
       }
     },
     {
-      "name": "rooms_8_32",
       "map": {
         "source": "movingai",
         "category": "rooms",
@@ -32,8 +28,7 @@
     {
       "agent_a": {
         "name": "greedy",
-        "handedness": "left",
-        "initial_heading": "up"
+        "handedness": "left"
       },
       "agent_b": {
         "name": "wait"
@@ -42,8 +37,7 @@
     {
       "agent_a": {
         "name": "info",
-        "handedness": "left",
-        "initial_heading": "up"
+        "handedness": "left"
       },
       "agent_b": {
         "name": "wait"
@@ -53,7 +47,6 @@
       "agent_a": {
         "name": "lat",
         "handedness": "left",
-        "initial_heading": "up",
         "lookahead": 3,
         "beam_width": 16,
         "candidate_limit": 12
@@ -65,27 +58,22 @@
   ],
   "seeds": [
     {
-      "name": "seed2026",
       "start_seed": 2026,
       "algorithm_seed": 2026
     },
     {
-      "name": "seed2027",
       "start_seed": 2027,
       "algorithm_seed": 2027
     },
     {
-      "name": "seed2028",
       "start_seed": 2028,
       "algorithm_seed": 2028
     },
     {
-      "name": "seed2029",
       "start_seed": 2029,
       "algorithm_seed": 2029
     },
     {
-      "name": "seed2030",
       "start_seed": 2030,
       "algorithm_seed": 2030
     }

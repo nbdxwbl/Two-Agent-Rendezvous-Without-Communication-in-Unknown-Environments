@@ -1,0 +1,40 @@
+{
+  "experiment_name": "rooms_32_64_cut_dfs_R_cut_dfs_L_seed2026",
+  "map": {
+    "source": "movingai",
+    "map_name": "rooms_32_64.map",
+    "category": "rooms"
+  },
+  "scenario": {
+    "start_seed": 2026,
+    "require_distinct_starts": true,
+    "require_same_component": true,
+    "connectivity": 4,
+    "agent_a_start": null,
+    "agent_b_start": null
+  },
+  "algorithms": {
+    "agent_a": {
+      "name": "cut_dfs",
+      "handedness": "right"
+    },
+    "agent_b": {
+      "name": "cut_dfs",
+      "handedness": "left"
+    }
+  },
+  "simulation": {
+    "max_steps": "2n",
+    "algorithm_seed": 2026
+  },
+  "visualization": {
+    "mode": "headless",
+    "interval_ms": 180
+  },
+  "recording": {
+    "flush_every_steps": 256
+  },
+  "output": {
+    "root_dir": "results/experiments"
+  }
+}

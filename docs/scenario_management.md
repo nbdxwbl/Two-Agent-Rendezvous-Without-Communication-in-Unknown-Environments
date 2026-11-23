@@ -21,19 +21,18 @@ results/experiments/
 ├── experiment_index.json
 ├── experiment_index.csv
 └── <algorithm_A>__<algorithm_B>/
-    └── <heading_A>_<heading_B>/
-        └── <map_id>/
-            └── <experiment_name>/
-                └── run_<timestamp>_seed<seed>_<token>/
-                    ├── experiment_metadata.json
-                    ├── config_snapshot.json
-                    ├── map_snapshot.map
-                    ├── steps.jsonl
-                    ├── trajectory.csv
-                    └── summary.json
+    └── <map_id>/
+        └── <experiment_name>/
+            └── run_<timestamp>_seed<seed>_<token>/
+                ├── experiment_metadata.json
+                ├── config_snapshot.json
+                ├── map_snapshot.map
+                ├── steps.jsonl
+                ├── trajectory.csv
+                └── summary.json
 ```
 
-The heading pair is stored in A/B order (for example, `up_down` means A starts facing up and B starts facing down).
+The actual heading pair is stored in A/B order in run metadata and the result index (for example, `up_down` means A's algorithm seed selected up and B's selected down). It is recorded for analysis, not accepted as a configuration input, and does not create a directory level.
 
 Each run is unique. Identical scientific conditions share a `condition_fingerprint`, but do not share or overwrite a run folder. This allows repeated trials and repeated seeds to be retained independently.
 

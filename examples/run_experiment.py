@@ -175,17 +175,14 @@ def _make_policy(
     if name == "greedy":
         return GreedyFrontierExplorationPolicy(
             handedness=str(handedness),
-            initial_heading=str(spec.get("initial_heading", "up")),
         )
     if name == "info":
         return InformationGainFrontierPolicy(
             handedness=str(handedness),
-            initial_heading=str(spec.get("initial_heading", "up")),
         )
     if name == "lat":
         return LatencyFrontierPolicy(
             handedness=str(handedness),
-            initial_heading=str(spec.get("initial_heading", "up")),
             lookahead=int(spec.get("lookahead", 3)),
             beam_width=int(spec.get("beam_width", 16)),
             candidate_limit=int(spec.get("candidate_limit", 12)),
@@ -193,37 +190,30 @@ def _make_policy(
     if name == "bfs":
         return BreadthFirstExplorationPolicy(
             handedness=str(handedness),
-            initial_heading=str(spec.get("initial_heading", "up")),
         )
     if name == "dfs":
         return DepthFirstExplorationPolicy(
             handedness=str(handedness),
-            initial_heading=str(spec.get("initial_heading", "up")),
         )
     if name == "short_dfs":
         return ShortestBacktrackingDFS(
             handedness=str(handedness),
-            initial_heading=str(spec.get("initial_heading", "up")),
         )
     if name == "cut_dfs":
         return CutDFS(
             handedness=str(handedness),
-            initial_heading=str(spec.get("initial_heading", "up")),
         )
     if name == "edge":
         return Edge(
             handedness=str(handedness),
-            initial_heading=str(spec.get("initial_heading", "up")),
         )
     if name == "away":
         return Away(
             handedness=str(handedness),
-            initial_heading=str(spec.get("initial_heading", "up")),
         )
     if name == "explore_edge":
         return ExploreEdge(
             handedness=str(handedness),
-            initial_heading=str(spec.get("initial_heading", "up")),
         )
     raise ValueError(
         f"Unsupported algorithm {raw_name!r}. Available short names: "

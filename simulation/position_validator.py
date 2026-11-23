@@ -131,11 +131,14 @@ def sample_start_positions(
     rng = np.random.default_rng(seed)
 
     if require_same_component:
-        components = grid_map.connected_components(connectivity)
+        # Immutable cached groups preserve the exact historical BFS ordering,
+        # so seeded sampling remains reproducible while repeated scenarios do
+        # not rebuild every component or allocate nested coordinate lists.
+        components = grid_map.connected_component_index_groups(connectivity)
         eligible_components = [
             component
             for component in components
-            if (len(component) >= count if require_distinct else len(component) >= 1)
+            if (component.size >= count if require_distinct else component.size >= 1)
         ]
         if not eligible_components:
             raise PositionValidationError(
@@ -147,7 +150,7 @@ def sample_start_positions(
     else:
         candidates = grid_map.free_positions()
 
-    if not candidates:
+    if len(candidates) == 0:
         raise PositionValidationError("The map contains no free cells.")
 
     if require_distinct and len(candidates) < count:
@@ -162,7 +165,14 @@ def sample_start_positions(
         replace=not require_distinct,
     )
 
-    positions = [tuple(candidates[int(index)]) for index in indices]
+    if require_same_component:
+        width = grid_map.width
+        positions = [
+            (int(candidates[int(index)] % width), int(candidates[int(index)] // width))
+            for index in indices
+        ]
+    else:
+        positions = [tuple(candidates[int(index)]) for index in indices]
 
     # Validate each sampled cell. Distinctness is guaranteed by the sampling
     # mode, and same-component sampling already draws both positions from the

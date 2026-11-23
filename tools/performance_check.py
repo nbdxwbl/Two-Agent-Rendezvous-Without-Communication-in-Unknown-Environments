@@ -23,7 +23,7 @@ if "--random" in sys.argv:
       rng=np.random.default_rng(seed)
       g=(rng.random((12,12))<.23).astype(int);g[0,:]=g[-1,:]=1;g[:,0]=g[:,-1]=1
       m=GridMap(g);cells=sorted(max(m.connected_components(4),key=len))
-      a,b=cls(handedness='left'),cls(handedness='right',initial_heading='down')
+      a,b=cls(handedness='left'),cls(handedness='right')
       sim=Simulator(m,cells[0],cells[-1],a,b,max_steps=1000,algorithm_seed=seed)
       summary=sim.run()
       payload=[[r.to_dict() for r in sim.step_records],a.get_config(),b.get_config(),summary.agent_a,summary.agent_b]
@@ -47,7 +47,7 @@ else:
      for cls in (ExploreEdge,Edge,CutDFS,DepthFirstExplorationPolicy,BreadthFirstExplorationPolicy):
       for mapname,starta,startb in [('rooms/rooms_16_48.map',(10,22),(24,37)),('random/random_low_32.map',(18,2),(27,19))]:
        m=load_movingai_map(root/'maps/benchmarks/movingai'/mapname)
-       pa=cls(handedness='right',initial_heading='up');pb=cls(handedness='left',initial_heading='down')
+       pa=cls(handedness='right');pb=cls(handedness='left')
        t=time.perf_counter()
        sim=Simulator(m,starta,startb,pa,pb,max_steps=4072,algorithm_seed=2031)
        summary=sim.run()

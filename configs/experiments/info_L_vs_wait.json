@@ -23,8 +23,7 @@
   "algorithms": {
     "agent_a": {
       "name": "info",
-      "handedness": "left",
-      "initial_heading": "up"
+      "handedness": "left"
     },
     "agent_b": {
       "name": "wait"

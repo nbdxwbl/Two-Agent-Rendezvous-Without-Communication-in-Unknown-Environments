@@ -3,6 +3,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 from algorithms.cut_dfs import CutDFS, _PrunedObservationView
+from tests.heading_helpers import with_heading
+
 from algorithms.explore_edge import ExploreEdge
 from maps.grid_map import GridMap
 from simulation.agent import Agent
@@ -73,7 +75,7 @@ def test_known_free_zero_liberty_is_pruned_but_still_physically_free():
 
 
 def test_explore_edge_has_no_side_wall_boundary_exception():
-    policy=ExploreEdge(initial_heading='up')
+    policy=with_heading(ExploreEdge(), 'up')
     states={(0,0):CellState.FREE,(0,-1):CellState.FREE,(1,0):CellState.OBSTACLE}
     assert not policy._is_open_straight_approach(obs(states),(0,0))
     del states[(1,0)]

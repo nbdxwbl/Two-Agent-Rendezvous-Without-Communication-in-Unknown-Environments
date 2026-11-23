@@ -12,7 +12,7 @@ from algorithms.directional_search import (
     known_free_neighbors,
     known_map_distance_field,
     next_step_from_distance_field,
-    normalize_heading,
+    sample_initial_heading,
     local_frontier_candidates,
     wall_contact_decision,
     ACTION_DELTAS,
@@ -41,15 +41,14 @@ class BreadthFirstExplorationPolicy(BaseAlgorithm):
     def __init__(
         self,
         handedness: str = "left",
-        initial_heading: Action | str = Action.UP,
     ) -> None:
         if handedness not in {"left", "right"}:
             raise ValueError("handedness must be 'left' or 'right'")
         self.handedness = handedness
-        self.initial_heading = normalize_heading(initial_heading)
         self.reset()
 
     def reset(self, seed: int | None = None) -> None:
+        self.initial_heading = sample_initial_heading(seed)
         self._heading = self.initial_heading
         self._queue: deque[Position] = deque()
         self._discovered: set[Position] = set()
@@ -225,10 +224,10 @@ class BreadthFirstExplorationPolicy(BaseAlgorithm):
 
 
 class LeftPriorityBFS(BreadthFirstExplorationPolicy):
-    def __init__(self, initial_heading: Action | str = Action.UP) -> None:
-        super().__init__(handedness="left", initial_heading=initial_heading)
+    def __init__(self) -> None:
+        super().__init__(handedness="left")
 
 
 class RightPriorityBFS(BreadthFirstExplorationPolicy):
-    def __init__(self, initial_heading: Action | str = Action.UP) -> None:
-        super().__init__(handedness="right", initial_heading=initial_heading)
+    def __init__(self) -> None:
+        super().__init__(handedness="right")

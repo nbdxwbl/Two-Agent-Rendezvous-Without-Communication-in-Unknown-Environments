@@ -15,6 +15,9 @@ from simulation.records import (
 from simulation.snapshots import (
     KnownCellsSnapshot,
     KnownMapSnapshot,
+    PackedTrajectory,
+    PackedVisitEvents,
+    StepCountIndex,
     TrajectorySnapshot,
     VisitedCellsSnapshot,
     VisitCountsSnapshot,
@@ -45,7 +48,9 @@ class Agent:
         self.known_map: dict[Position, CellState] = {}
         self.visited_cells: set[Position] = {self.position}
         self.visit_counts: Counter[Position] = Counter({self.position: 1})
-        self.trajectory: list[Position] = [self.position]
+        self.trajectory = (
+            [self.position] if self.retain_history else PackedTrajectory((self.position,))
+        )
         self.observation_history: list[LocalObservation] = []
         self.action_history: list[ActionResult] = []
         self.blocked_actions: list[ActionResult] = []
@@ -62,9 +67,13 @@ class Agent:
         self._visit_count_events: dict[Position, list[tuple[int, int]]] = {
             self.position: [(0, 1)]
         }
-        self._known_count_by_step: dict[int, int] = {}
+        self._known_count_by_step = StepCountIndex()
         self._known_version = 0
-        self._visited_count_by_step: dict[int, int] = {0: 1}
+        # Changes only when the set of known-FREE cells changes.  Path
+        # planners can use this narrower version to avoid replanning after a
+        # newly observed obstacle, which cannot add a traversable shortcut.
+        self._known_free_version = 0
+        self._visited_count_by_step = StepCountIndex((0, 1))
 
     def update_observation(self, observation: LocalObservation) -> None:
         if observation.observer_id != self.agent_id:
@@ -74,17 +83,22 @@ class Agent:
 
         step = int(observation.step)
         for cell in observation.cells:
-            if cell.position not in self.known_map:
+            previous_state = self.known_map.get(cell.position)
+            if previous_state is None:
                 self._known_version += 1
                 self._known_at[cell.position] = step
+            if previous_state is not cell.state and (
+                previous_state is CellState.FREE or cell.state is CellState.FREE
+            ):
+                self._known_free_version += 1
             self.known_map[cell.position] = cell.state
 
         self._visited_at.setdefault(self.position, step)
         self.latest_observation = observation
         if self.retain_history:
             self.observation_history.append(observation)
-        self._known_count_by_step[step] = len(self.known_map)
-        self._visited_count_by_step[step] = len(self.visited_cells)
+        self._known_count_by_step.append(step, len(self.known_map))
+        self._visited_count_by_step.append(step, len(self.visited_cells))
 
     def apply_action_result(self, result: ActionResult) -> None:
         if result.agent_id != self.agent_id:
@@ -101,9 +115,21 @@ class Agent:
             self.visited_cells.add(self.position)
             self.visit_counts[self.position] += 1
             next_step = (self.latest_observation.step + 1) if self.latest_observation else len(self.trajectory)
-            self._visit_count_events.setdefault(self.position, []).append(
-                (next_step, self.visit_counts[self.position])
-            )
+            events = self._visit_count_events.get(self.position)
+            if events is None:
+                self._visit_count_events[self.position] = [(
+                    next_step, self.visit_counts[self.position]
+                )]
+            elif (
+                not self.retain_history
+                and isinstance(events, list)
+                and len(events) >= 8
+            ):
+                packed_events = PackedVisitEvents(events)
+                packed_events.append((next_step, self.visit_counts[self.position]))
+                self._visit_count_events[self.position] = packed_events
+            else:
+                events.append((next_step, self.visit_counts[self.position]))
         elif result.outcome is ActionOutcome.WAITED:
             self.wait_count += 1
         elif result.outcome is ActionOutcome.BLOCKED_OBSTACLE:
@@ -143,6 +169,7 @@ class Agent:
             _known_map_snapshot=known_map_view,
             _visited_snapshot=visited_view,
             known_map_version=self._known_version,
+            known_free_version=self._known_free_version,
         )
 
     def statistics(self, total_free_cells: int) -> dict[str, int | float]:

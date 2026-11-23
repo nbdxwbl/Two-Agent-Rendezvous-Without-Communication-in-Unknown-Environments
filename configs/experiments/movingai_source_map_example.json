@@ -1,0 +1,40 @@
+{
+  "experiment_name": "movingai_maze512_1_1_explore_edge_LR_seed2026",
+  "map": {
+    "source": "movingai",
+    "category": "maze",
+    "map_name": "maze512-1-1.map"
+  },
+  "scenario": {
+    "start_seed": 2026,
+    "require_distinct_starts": true,
+    "require_same_component": true,
+    "connectivity": 4,
+    "agent_a_start": null,
+    "agent_b_start": null
+  },
+  "algorithms": {
+    "agent_a": {
+      "name": "explore_edge",
+      "handedness": "right"
+    },
+    "agent_b": {
+      "name": "explore_edge",
+      "handedness": "left"
+    }
+  },
+  "simulation": {
+    "max_steps": "2n",
+    "algorithm_seed": 2026
+  },
+  "visualization": {
+    "mode": "headless",
+    "interval_ms": 180
+  },
+  "recording": {
+    "flush_every_steps": 256
+  },
+  "output": {
+    "root_dir": "results/experiments"
+  }
+}

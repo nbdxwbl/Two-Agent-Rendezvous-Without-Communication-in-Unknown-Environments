@@ -5,6 +5,7 @@ from algorithms.latency_frontier import LatencyFrontierPolicy
 from examples.run_experiment import _make_policy
 from experiments.experiment_config import ExperimentConfig
 from simulation.records import Action, CellState
+from tests.heading_helpers import with_heading
 
 
 class Observation:
@@ -37,7 +38,7 @@ def test_info_prefers_higher_information_gain_per_known_map_distance():
         (3, 0): CellState.UNKNOWN,
     }
     observation = Observation((0, 0), known, visited={(0, 0)})
-    policy = InformationGainFrontierPolicy("left", "up")
+    policy = with_heading(InformationGainFrontierPolicy("left"), "up")
 
     assert policy.select_action(observation) is Action.RIGHT
     assert policy.target == (2, 0)
@@ -63,7 +64,7 @@ def test_lat_prefers_a_frontier_cluster_over_an_equal_distance_isolated_frontier
         (5, -1): CellState.UNKNOWN,
     }
     observation = Observation((0, 0), known, visited={(0, 0)})
-    policy = LatencyFrontierPolicy("left", "up")
+    policy = with_heading(LatencyFrontierPolicy("left"), "up")
 
     assert policy.select_action(observation) is Action.RIGHT
     assert policy.target == (1, 0)
@@ -74,15 +75,14 @@ def test_lat_prefers_a_frontier_cluster_over_an_equal_distance_isolated_frontier
 
 
 def test_info_and_lat_are_registered_and_configurable():
-    info = _make_policy({"name": "info", "handedness": "right", "initial_heading": "down"})
-    lat = _make_policy({
+    info = with_heading(_make_policy({"name": "info", "handedness": "right"}), "down")
+    lat = with_heading(_make_policy({
         "name": "lat",
         "handedness": "left",
-        "initial_heading": "up",
         "lookahead": 2,
         "beam_width": 8,
         "candidate_limit": 6,
-    })
+    }), "up")
     assert isinstance(info, InformationGainFrontierPolicy)
     assert info.handedness == "right"
     assert isinstance(lat, LatencyFrontierPolicy)
@@ -112,7 +112,7 @@ def test_latency_policy_falls_back_to_unvisited_known_free_cells_without_frontie
         (3, 0): CellState.OBSTACLE,
     }
     observation = Observation((0, 0), known, visited={(0, 0)})
-    policy = LatencyFrontierPolicy("left", "up")
+    policy = with_heading(LatencyFrontierPolicy("left"), "up")
 
     assert policy.select_action(observation) is Action.RIGHT
     assert policy.target in {(1, 0), (2, 0)}
@@ -178,5 +178,5 @@ def test_info_and_lat_exhaustively_visit_a_small_unknown_maze_without_unknown_mo
     free_cells -= {(x, 5) for x in range(2, 7) if x != 5}
     start = (1, 1)
 
-    _run_private_policy(InformationGainFrontierPolicy("left", "up"), free_cells, start)
-    _run_private_policy(LatencyFrontierPolicy("left", "up"), free_cells, start)
+    _run_private_policy(with_heading(InformationGainFrontierPolicy("left"), "up"), free_cells, start)
+    _run_private_policy(with_heading(LatencyFrontierPolicy("left"), "up"), free_cells, start)

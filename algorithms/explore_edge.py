@@ -34,7 +34,7 @@ class ExploreEdge(Edge):
     """Edge with open-space continuation and explored-area boundary following."""
 
     name = "explore_edge"
-    VERSION = "2.3"
+    VERSION = "2.4"
 
     def reset(self, seed: int | None = None) -> None:
         super().reset(seed=seed)
@@ -44,19 +44,72 @@ class ExploreEdge(Edge):
         # Snapshot the known-map footprint at each previous decision. The
         # current five-cell observation is new information and must not by
         # itself make every adjacent cell look like an old explored boundary.
-        self._known_region_snapshot: set[Position] = set()
         self._previous_known_region: set[Position] = set()
+        self._known_region_initialized = False
+        # Decision-scoped lookup caches. The immutable observation is fixed
+        # for one select_action call, so each local cell/wall predicate need
+        # only be evaluated once even when several ExploreEdge rules overlap.
+        # Hold the immutable observation itself, rather than only id(obs):
+        # retaining the reference prevents Python from reusing an object id
+        # while cached entries from the previous decision still exist.
+        self._decision_cache_observation: AgentObservation | None = None
+        self._decision_state_cache: dict[Position, CellState | None] = {}
+        self._decision_explored_cache: dict[Position, bool] = {}
+        self._decision_wall_cache: dict[Position, bool] = {}
+
+    def _commit_previous_known_region(self, observation: AgentObservation) -> None:
+        """Advance the previous-known FREE footprint in O(1) new observations.
+
+        The map is static and knowledge is monotonic. After the first decision,
+        every newly known cell must belong to the latest five-cell observation;
+        all older FREE cells are already in _previous_known_region. This is
+        exactly equivalent to rebuilding the full set from known_cells after
+        every decision, without repeatedly sorting and scanning the full map.
+        """
+        if not self._known_region_initialized:
+            # Preserve the public policy behavior even if an external caller's
+            # first observation already contains more than the simulator's
+            # usual step-zero five cells.
+            self._previous_known_region.update(
+                cell.position for cell in observation.known_cells
+                if cell.state is CellState.FREE
+            )
+            self._known_region_initialized = True
+            return
+
+        latest = getattr(observation, "latest_observation", None)
+        cells = getattr(latest, "cells", None)
+        if cells is None:
+            # Compatibility for lightweight observation doubles.
+            cells = observation.known_cells
+        self._previous_known_region.update(
+            cell.position for cell in cells if cell.state is CellState.FREE
+        )
 
     def select_action(self, observation: AgentObservation) -> Action:
-        """Keep a decision-to-decision snapshot of the agent's explored area."""
-        self._previous_known_region = set(self._known_region_snapshot)
+        """Use one memoization epoch per immutable observation decision."""
         try:
             return super().select_action(observation)
         finally:
-            self._known_region_snapshot = {
-                cell.position for cell in observation.known_cells
-                if cell.state is CellState.FREE
-            }
+            self._commit_previous_known_region(observation)
+
+    def _ensure_decision_cache(self, observation: AgentObservation) -> None:
+        raw = self._raw_observation(observation)
+        if raw is not self._decision_cache_observation:
+            self._decision_cache_observation = raw
+            self._decision_state_cache.clear()
+            self._decision_explored_cache.clear()
+            self._decision_wall_cache.clear()
+
+    def _known_state_cached(
+        self, observation: AgentObservation, position: Position
+    ) -> CellState | None:
+        self._ensure_decision_cache(observation)
+        if position in self._decision_state_cache:
+            return self._decision_state_cache[position]
+        state = self._raw_observation(observation).known_state(position)
+        self._decision_state_cache[position] = state
+        return state
 
     def _raw_observation(self, observation: AgentObservation) -> AgentObservation:
         return self._physical_observation or observation
@@ -83,10 +136,16 @@ class ExploreEdge(Edge):
 
     def _is_explored_cell(self, observation: AgentObservation, position: Position) -> bool:
         """Equivalent to membership in _explored_region, without a set copy."""
-        return position in self._previous_known_region or (
+        self._ensure_decision_cache(observation)
+        cached = self._decision_explored_cache.get(position)
+        if cached is not None:
+            return cached
+        explored = position in self._previous_known_region or (
             position in self._pruned_cells
-            and self._raw_observation(observation).known_state(position) is CellState.FREE
+            and self._known_state_cached(observation, position) is CellState.FREE
         )
+        self._decision_explored_cache[position] = explored
+        return explored
 
     @staticmethod
     def _surrounding_positions(current: Position) -> tuple[Position, ...]:
@@ -103,18 +162,22 @@ class ExploreEdge(Edge):
         self, observation: AgentObservation, current: Position
     ) -> bool:
         """All observed walls, including map limits, have the same semantics."""
-        raw = self._raw_observation(observation)
-        return any(
-            raw.known_state(position) is CellState.OBSTACLE
+        self._ensure_decision_cache(observation)
+        cached = self._decision_wall_cache.get(current)
+        if cached is not None:
+            return cached
+        has_wall = any(
+            self._known_state_cached(observation, position) is CellState.OBSTACLE
             for position in self._surrounding_positions(current)
         )
+        self._decision_wall_cache[current] = has_wall
+        return has_wall
 
     def _is_open_straight_approach(
         self, observation: AgentObservation, current: Position
     ) -> bool:
         """True when the forward cell is known FREE and outside the old area."""
-        raw = self._raw_observation(observation)
-        if self._known_wall_in_surroundings(raw, current):
+        if self._known_wall_in_surroundings(observation, current):
             return False
 
         # Side contact with the old explored area does not end open-space
@@ -129,7 +192,7 @@ class ExploreEdge(Edge):
             return False
 
         # Straight cruising also requires a known-FREE forward target.
-        return raw.known_state(forward) is CellState.FREE
+        return self._known_state_cached(observation, forward) is CellState.FREE
 
     def _forward_meets_explored_region(
         self, observation: AgentObservation, current: Position
@@ -219,7 +282,6 @@ class ExploreEdge(Edge):
             self._explored_boundary_following = False
             return super()._choose_frontier_candidate(observation, current, candidates)
 
-        explored = self._explored_region(observation)
         forward_meets_area = self._forward_meets_explored_region(
             observation, current
         )
@@ -242,7 +304,7 @@ class ExploreEdge(Edge):
         ):
             boundary_candidates = [
                 item for item in candidates
-                if item[1] not in explored
+                if not self._is_explored_cell(observation, item[1])
                 and self._hand_side_touches_explored_region(
                     observation, item[0], item[1]
                 )
@@ -295,6 +357,10 @@ class ExploreEdge(Edge):
             ),
             local_exploration_policy=(
                 "original_edge_at_physical_walls_else_explored_area_contact_else_straight_else_original_edge"
+            ),
+            decision_cache_policy=(
+                "one_cache_epoch_per_immutable_observation_reference;"
+                "state_explored_and_wall_queries_are_memoized_only_within_that_decision"
             ),
             open_space_straight_moves=self._open_space_straight_moves,
             explored_boundary_moves=self._explored_boundary_moves,

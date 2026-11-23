@@ -56,6 +56,11 @@ class SimulationRecorder:
         self._steps_handle = None
         self._trajectory_handle = None
         self._trajectory_writer = None
+        # Keep at most ``flush_every_steps`` serialized records in memory, then
+        # issue one JSONL write and one CSV writerows call. The buffer is
+        # flushed on finalize/abort as well, so no accepted step is lost.
+        self._pending_step_lines: list[str] = []
+        self._pending_trajectory_rows: list[dict[str, Any]] = []
         self._started = False
         self._finalized = False
         self._steps_written = 0
@@ -128,9 +133,12 @@ class SimulationRecorder:
         payload = json.dumps(
             record.to_dict(), ensure_ascii=False, separators=(",", ":")
         )
-        self._steps_handle.write(payload + "\n")
-        if self._trajectory_writer is not None:
-            self._trajectory_writer.writerow(self._trajectory_row(record))
+        trajectory_row = (
+            self._trajectory_row(record) if self._trajectory_writer is not None else None
+        )
+        self._pending_step_lines.append(payload + "\n")
+        if trajectory_row is not None:
+            self._pending_trajectory_rows.append(trajectory_row)
         self._steps_written += 1
 
         if self._steps_written % self.flush_every_steps == 0:
@@ -138,8 +146,14 @@ class SimulationRecorder:
 
     def _flush_handles(self) -> None:
         if self._steps_handle is not None and not self._steps_handle.closed:
+            if self._pending_step_lines:
+                self._steps_handle.writelines(self._pending_step_lines)
+                self._pending_step_lines.clear()
             self._steps_handle.flush()
         if self._trajectory_handle is not None and not self._trajectory_handle.closed:
+            if self._trajectory_writer is not None and self._pending_trajectory_rows:
+                self._trajectory_writer.writerows(self._pending_trajectory_rows)
+                self._pending_trajectory_rows.clear()
             self._trajectory_handle.flush()
 
     def _close_handles(self) -> None:

@@ -1,10 +1,8 @@
 {
-  "batch_name": "edge_vs_cut_dfs",
   "base_config": "configs/experiments/edge_dual_left_right.json",
   "summary_root_dir": "results/batch_summaries",
   "maps": [
     {
-      "name": "maze_corridor1_32",
       "map": {
         "source": "movingai",
         "category": "maze",
@@ -12,7 +10,6 @@
       }
     },
     {
-      "name": "random_low_32",
       "map": {
         "source": "movingai",
         "category": "random",
@@ -20,7 +17,6 @@
       }
     },
     {
-      "name": "rooms_8_32",
       "map": {
         "source": "movingai",
         "category": "rooms",
@@ -52,12 +48,10 @@
   ],
   "seeds": [
     {
-      "name": "seed2026",
       "start_seed": 2026,
       "algorithm_seed": 2026
     },
     {
-      "name": "seed2027",
       "start_seed": 2027,
       "algorithm_seed": 2027
     }

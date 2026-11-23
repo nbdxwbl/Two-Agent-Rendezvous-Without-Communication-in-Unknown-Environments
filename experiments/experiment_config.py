@@ -12,7 +12,6 @@ from algorithms.names import canonical_algorithm_name, supported_algorithm_names
 
 _ALLOWED_MAP_SOURCES = {"generated", "simple_test", "movingai"}
 _ALLOWED_ALGORITHMS = supported_algorithm_names()
-_ALLOWED_HEADINGS = {"up", "right", "down", "left"}
 
 
 @dataclass(frozen=True)
@@ -96,9 +95,11 @@ class ExperimentConfig:
             name = str(spec["name"]).lower()
             if name not in _ALLOWED_ALGORITHMS:
                 raise ValueError(f"Unsupported algorithms.{agent}.name: {name!r}.")
-            heading = str(spec.get("initial_heading", "up")).lower()
-            if heading not in _ALLOWED_HEADINGS:
-                raise ValueError(f"algorithms.{agent}.initial_heading must be one of {sorted(_ALLOWED_HEADINGS)}.")
+            if "initial_heading" in spec:
+                raise ValueError(
+                    f"algorithms.{agent}.initial_heading is no longer supported; "
+                    "the starting heading is sampled from that agent's algorithm seed."
+                )
             canonical_name = canonical_algorithm_name(name)
             if canonical_name in {
                 "bfs", "dfs", "greedy", "info", "lat", "short_dfs", "cut_dfs", "edge",

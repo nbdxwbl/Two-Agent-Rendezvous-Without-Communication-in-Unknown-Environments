@@ -1,6 +1,8 @@
 from types import SimpleNamespace
 from importlib.util import find_spec
 
+from tests.heading_helpers import with_heading
+
 from algorithms.cut_dfs import CutDFS
 from algorithms.edge import Edge
 from algorithms.explore_edge import ExploreEdge
@@ -100,18 +102,18 @@ def test_edge_inherits_cut_dfs_backtracking_without_changing_its_target_policy()
     assert Edge._advance_route is CutDFS._advance_route
     assert ExploreEdge._select_backtrack_action is CutDFS._select_backtrack_action
     assert ExploreEdge._advance_route is CutDFS._advance_route
-    config = Edge(handedness="right", initial_heading="up").get_config()
+    config = with_heading(Edge(handedness="right"), "up").get_config()
     assert config["backtracking"] == "scheme_c_shortest_path"
     assert config["stack_target_policy"] == "nearest_pending_ancestor_branch"
     assert config["edge_activation_policy"] == "activate_only_after_inherited_cut_dfs_returns_wait"
-    assert config["version"] == "1.2"
-    explore_config = ExploreEdge(handedness="right", initial_heading="up").get_config()
-    assert explore_config["version"] == "2.3"
+    assert config["version"] == "1.3"
+    explore_config = with_heading(ExploreEdge(handedness="right"), "up").get_config()
+    assert explore_config["version"] == "2.4"
 
 
 def test_wait_triggers_bfs_to_nearest_reachable_observed_outer_edge(monkeypatch):
     monkeypatch.setattr(CutDFS, "select_action", lambda self, obs: Action.WAIT)
-    policy = Edge(handedness="left", initial_heading="up")
+    policy = with_heading(Edge(handedness="left"), "up")
     observation = _full_open_map_observation((2, 2))
 
     action = policy.select_action(observation)
@@ -125,8 +127,8 @@ def test_wait_triggers_bfs_to_nearest_reachable_observed_outer_edge(monkeypatch)
 
 def test_left_and_right_handed_agents_follow_opposite_directions_on_top_edge():
     observation = _full_open_map_observation((2, 0))
-    left = Edge(handedness="left", initial_heading="up")
-    right = Edge(handedness="right", initial_heading="up")
+    left = with_heading(Edge(handedness="left"), "up")
+    right = with_heading(Edge(handedness="right"), "up")
     for policy in (left, right):
         policy._edge_active = True
         policy._edge_following = True
@@ -139,7 +141,7 @@ def test_left_and_right_handed_agents_follow_opposite_directions_on_top_edge():
 
 def test_left_hand_follower_turns_around_outer_top_right_corner():
     observation = _full_open_map_observation((4, 0))
-    policy = Edge(handedness="left", initial_heading="right")
+    policy = with_heading(Edge(handedness="left"), "right")
     policy._edge_active = True
     policy._edge_following = True
     policy._edge_target = (4, 0)
@@ -153,7 +155,7 @@ def test_outer_border_obstacle_is_followed_as_part_of_observed_perimeter():
     # The obstacle is on the outermost row and is diagonally adjacent to an
     # observed BOUNDARY marker. The left-hand follower first steps around it,
     # then re-acquires that outer wall on its hand side.
-    policy = Edge(handedness="left", initial_heading="right")
+    policy = with_heading(Edge(handedness="left"), "right")
     policy._edge_active = True
     policy._edge_following = True
     policy._edge_target = (2, 0)
@@ -181,7 +183,7 @@ def test_no_boundary_marker_uses_private_exterior_flood(monkeypatch):
         has_visited=lambda p: p == (1, 1),
         known_map_version=1,
     )
-    policy = Edge(handedness="right", initial_heading="up")
+    policy = with_heading(Edge(handedness="right"), "up")
 
     assert policy.select_action(observation) is Action.RIGHT
     assert policy._edge_active
@@ -192,8 +194,8 @@ def test_no_boundary_marker_uses_private_exterior_flood(monkeypatch):
 
 def test_edge_fallback_circulates_opposite_ways_and_agents_rendezvous(monkeypatch):
     monkeypatch.setattr(CutDFS, "select_action", lambda self, obs: Action.WAIT)
-    policy_a = Edge(handedness="left", initial_heading="up")
-    policy_b = Edge(handedness="right", initial_heading="up")
+    policy_a = with_heading(Edge(handedness="left"), "up")
+    policy_b = with_heading(Edge(handedness="right"), "up")
     position_a = (2, 2)
     position_b = (3, 3)
 
@@ -222,7 +224,7 @@ def test_edge_fallback_circulates_opposite_ways_and_agents_rendezvous(monkeypatc
 
 def test_no_fallback_while_base_exploration_is_still_moving(monkeypatch):
     monkeypatch.setattr(CutDFS, "select_action", lambda self, obs: Action.RIGHT)
-    policy = Edge(handedness="left", initial_heading="up")
+    policy = with_heading(Edge(handedness="left"), "up")
     observation = _full_open_map_observation((2, 2))
     assert policy.select_action(observation) is Action.RIGHT
     assert not policy._edge_active
@@ -245,8 +247,8 @@ def test_opposite_hand_following_meets_using_only_incremental_five_cell_observat
     monkeypatch.setattr(CutDFS, "select_action", lambda self, obs: Action.WAIT)
     sensor_a = _IncrementalGridSensor(6, 6)
     sensor_b = _IncrementalGridSensor(6, 6)
-    policy_a = Edge(handedness="left", initial_heading="up")
-    policy_b = Edge(handedness="right", initial_heading="up")
+    policy_a = with_heading(Edge(handedness="left"), "up")
+    policy_b = with_heading(Edge(handedness="right"), "up")
     position_a = (0, 2)
     position_b = (5, 3)
     visited_a = {position_a}

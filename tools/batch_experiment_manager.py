@@ -19,6 +19,7 @@ from pathlib import Path
 import re
 import sys
 import tempfile
+from contextlib import ExitStack
 from typing import Any
 
 from algorithms.names import algorithm_result_label
@@ -114,7 +115,12 @@ def expand_cases(batch: dict[str, Any], base_config: dict[str, Any]) -> list[dic
             config["map"] = deep_merge(config.get("map", {}), map_patch)
             if map_item.get("overrides"):
                 config = deep_merge(config, map_item["overrides"])
-            case_labels.append(str(map_item.get("name") or config["map"].get("map_name") or "map"))
+            # Case labels are derived from the actual map configuration; optional
+            # hand-written display names must not affect experiment identity.
+            map_name = config["map"].get("map_name") or config["map"].get("name")
+            if not map_name and config["map"].get("width") and config["map"].get("height"):
+                map_name = f"generated_{config['map']['width']}x{config['map']['height']}"
+            case_labels.append(Path(str(map_name or "map")).stem)
 
         if pair_item is not None:
             if not isinstance(pair_item, dict):
@@ -146,11 +152,15 @@ def expand_cases(batch: dict[str, Any], base_config: dict[str, Any]) -> list[dic
             config["simulation"] = deep_merge(config.get("simulation", {}), simulation_patch)
             if seed_item.get("overrides"):
                 config = deep_merge(config, seed_item["overrides"])
-            case_labels.append(str(seed_item.get("name") or f"s{seed_item.get('start_seed', 'na')}_a{seed_item.get('algorithm_seed', 'na')}"))
+            # Derive the seed token from effective seed values. Optional labels
+            # in JSON are intentionally ignored to keep naming automatic.
+            case_labels.append(
+                f"s{config.get('scenario', {}).get('start_seed', 'na')}"
+                f"_a{config.get('simulation', {}).get('algorithm_seed', 'na')}"
+            )
 
         def policy_label(spec):
-            label = algorithm_result_label(spec['name'], spec.get('handedness')) + '_' + str(spec.get('initial_heading', 'up'))
-            return label
+            return algorithm_result_label(spec['name'], spec.get('handedness'))
         pair_label = '__'.join(policy_label(config['algorithms'][agent]) for agent in ('agent_a', 'agent_b'))
         case_labels = [pair_label if label == 'algorithm_pair' else label for label in case_labels]
         config["experiment_name"] = safe_name("_".join(case_labels) or f"case_{len(cases) + 1}")
@@ -234,6 +244,10 @@ def row_from_result(index: int, config: dict[str, Any], run_dir: Path | None, er
     two_n = 2 * int(n) if n is not None else ""
     steps = summary.get("steps", metadata.get("steps", ""))
     ratio = (float(steps) / two_n) if two_n and steps != "" else ""
+    runtime_a = metadata.get("algorithm_a_runtime_config") or metadata.get("algorithm_a_config") or {}
+    runtime_b = metadata.get("algorithm_b_runtime_config") or metadata.get("algorithm_b_config") or {}
+    heading_a = metadata.get("agent_a_heading") or runtime_a.get("initial_heading", "")
+    heading_b = metadata.get("agent_b_heading") or runtime_b.get("initial_heading", "")
     row = {
         "case_index": index,
         "case_name": config.get("experiment_name", ""),
@@ -250,16 +264,16 @@ def row_from_result(index: int, config: dict[str, Any], run_dir: Path | None, er
             metadata.get("algorithm_a") or algo_a.get("name", ""), algo_a.get("handedness")
         ),
         "agent_a_handedness": algo_a.get("handedness", ""),
-        "agent_a_heading": algo_a.get("initial_heading", ""),
+        "agent_a_heading": heading_a,
         "agent_b_algorithm": algorithm_result_label(
             metadata.get("algorithm_b") or algo_b.get("name", ""), algo_b.get("handedness")
         ),
         "agent_b_handedness": algo_b.get("handedness", ""),
-        "agent_b_heading": algo_b.get("initial_heading", ""),
-        "agent_a_pruned_cell_count": (metadata.get("algorithm_a_runtime_config", {}) or metadata.get("algorithm_a_config", {}) or {}).get("pruned_cell_count", 0),
-        "agent_b_pruned_cell_count": (metadata.get("algorithm_b_runtime_config", {}) or metadata.get("algorithm_b_config", {}) or {}).get("pruned_cell_count", 0),
-        "agent_a_prune_events": (metadata.get("algorithm_a_runtime_config", {}) or metadata.get("algorithm_a_config", {}) or {}).get("prune_events", 0),
-        "agent_b_prune_events": (metadata.get("algorithm_b_runtime_config", {}) or metadata.get("algorithm_b_config", {}) or {}).get("prune_events", 0),
+        "agent_b_heading": heading_b,
+        "agent_a_pruned_cell_count": runtime_a.get("pruned_cell_count", 0),
+        "agent_b_pruned_cell_count": runtime_b.get("pruned_cell_count", 0),
+        "agent_a_prune_events": runtime_a.get("prune_events", 0),
+        "agent_b_prune_events": runtime_b.get("prune_events", 0),
         "start_seed": scenario_cfg.get("start_seed", ""),
         "algorithm_seed": _get_nested(config, "simulation", "algorithm_seed", default=""),
         "agent_a_start": json.dumps(metadata.get("agent_a_start", ""), ensure_ascii=False),
@@ -317,13 +331,6 @@ def _policy_pair_label(config: dict[str, Any]) -> str:
     return "_vs_".join(labels)
 
 
-def _heading_pair_label(config: dict[str, Any]) -> str:
-    algorithms = config.get("algorithms", {})
-    heading_a = str(algorithms.get("agent_a", {}).get("initial_heading", "up")).lower()
-    heading_b = str(algorithms.get("agent_b", {}).get("initial_heading", "up")).lower()
-    return f"{heading_a}_{heading_b}"
-
-
 def _map_label(config: dict[str, Any]) -> str:
     map_cfg = config.get("map", {})
     map_name = map_cfg.get("map_name") or map_cfg.get("name")
@@ -357,7 +364,6 @@ def build_summary_filename(
     without opening the summary file.
     """
     algorithm_pairs = _unique_values([_policy_pair_label(case) for case in cases])
-    heading_pairs = _unique_values([_heading_pair_label(case) for case in cases])
     maps = _unique_values([_map_label(case) for case in cases])
 
     def compact(values: list[Any], multiple_label: str, *, limit: int = 2) -> str:
@@ -383,7 +389,6 @@ def build_summary_filename(
     parts = [
         "batch",
         compact(algorithm_pairs, "algorithm_pairs"),
-        compact(heading_pairs, "heading_pairs"),
         compact(maps, "maps"),
         f"ss{start_seeds}",
         f"as{algorithm_seeds}",
@@ -407,7 +412,6 @@ def write_summary(path: Path, rows: list[dict[str, Any]]) -> None:
 def run_batch(batch_config_path: str | Path) -> Path:
     batch_path = resolve_project_path(batch_config_path)
     batch = load_json(batch_path)
-    batch_name = safe_name(str(batch.get("batch_name") or batch_path.stem))
     base_path = resolve_project_path(batch.get("base_config", "configs/experiments/default_experiment.json"))
     base_config = load_json(base_path)
     cases = expand_cases(batch, base_config)
@@ -422,6 +426,9 @@ def run_batch(batch_config_path: str | Path) -> Path:
     output = summary_root / build_summary_filename(
         cases, timestamp=timestamp, batch_fingerprint=batch_fingerprint
     )
+    # The batch/project name is fully automatic and uniquely tied to the
+    # expanded parameter matrix, run timestamp, and fingerprint.
+    batch_name = output.stem
     rows: list[dict[str, Any]] = []
     print("\n========== BATCH EXPERIMENT MANAGER ==========")
     print(f"批次：{batch_name}")
@@ -433,41 +440,62 @@ def run_batch(batch_config_path: str | Path) -> Path:
     # a checkpoint: it stores completed result rows only and is never used to
     # resume. It adds no per-step work to the simulator.
     from examples.run_experiment import run_from_config
-    with output.open("w", newline="", encoding="utf-8-sig") as summary_handle:
-        writer = csv.DictWriter(summary_handle, fieldnames=SUMMARY_FIELDS, extrasaction="ignore")
-        writer.writeheader()
-        summary_handle.flush()
-        # Temporary configs are removed automatically. No checkpoint/resume files are created.
-        with tempfile.TemporaryDirectory(prefix="dualagent_batch_") as temp_dir:
-            temp_root = Path(temp_dir)
-            for index, case in enumerate(cases, start=1):
-                temp_config = temp_root / f"case_{index:05d}.json"
-                temp_config.write_text(json.dumps(case, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-                run_started = utc_now()
-                run_dir: Path | None = None
-                error: str | None = None
-                print(f"\n[{index}/{len(cases)}] {case['experiment_name']}")
-                try:
-                    run_dir = Path(run_from_config(temp_config))
-                except Exception as exc:  # Continue with later cases; record the failure in the batch table.
-                    error = f"{type(exc).__name__}: {exc}"
-                    print(f"本组失败：{error}", file=sys.stderr)
-                row, _ = row_from_result(index, case, run_dir, error)
-                if not row.get("started_at"):
-                    row["started_at"] = run_started
-                if not row.get("finished_at"):
-                    row["finished_at"] = utc_now()
-                row.update({
-                    "batch_name": batch_name,
-                    "batch_fingerprint": batch_fingerprint,
-                    "batch_status": "running",
-                    "batch_started_at": batch_started,
-                    "batch_finished_at": "",
-                })
-                rows.append(row)
-                writer.writerow(row)
-                summary_handle.flush()
+    # A batch may execute hundreds or thousands of runs under the same result
+    # root. Rewriting the complete experiment JSON/CSV index both when each run
+    # starts and finishes makes index I/O grow quadratically with run count.
+    # Defer the derived index per distinct output root and rebuild it once at
+    # the end; each run's metadata and step files are still saved immediately.
+    from experiments.run_manager import SimulationRunManager
 
+    result_roots = set()
+    for case in cases:
+        output_cfg = case.get("output", {})
+        if not isinstance(output_cfg, dict):
+            output_cfg = {}
+        result_roots.add(
+            resolve_project_path(output_cfg.get("root_dir", "results/experiments"))
+        )
+
+    with ExitStack() as index_batch_stack:
+        for result_root in sorted(result_roots, key=lambda item: str(item)):
+            index_batch_stack.enter_context(
+                SimulationRunManager(result_root).defer_index_updates()
+            )
+
+        with output.open("w", newline="", encoding="utf-8-sig") as summary_handle:
+            writer = csv.DictWriter(summary_handle, fieldnames=SUMMARY_FIELDS, extrasaction="ignore")
+            writer.writeheader()
+            summary_handle.flush()
+            # Temporary configs are removed automatically. No checkpoint/resume files are created.
+            with tempfile.TemporaryDirectory(prefix="dualagent_batch_") as temp_dir:
+                temp_root = Path(temp_dir)
+                for index, case in enumerate(cases, start=1):
+                    temp_config = temp_root / f"case_{index:05d}.json"
+                    temp_config.write_text(json.dumps(case, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                    run_started = utc_now()
+                    run_dir: Path | None = None
+                    error: str | None = None
+                    print(f"\n[{index}/{len(cases)}] {case['experiment_name']}")
+                    try:
+                        run_dir = Path(run_from_config(temp_config))
+                    except Exception as exc:  # Continue with later cases; record the failure in the batch table.
+                        error = f"{type(exc).__name__}: {exc}"
+                        print(f"本组失败：{error}", file=sys.stderr)
+                    row, _ = row_from_result(index, case, run_dir, error)
+                    if not row.get("started_at"):
+                        row["started_at"] = run_started
+                    if not row.get("finished_at"):
+                        row["finished_at"] = utc_now()
+                    row.update({
+                        "batch_name": batch_name,
+                        "batch_fingerprint": batch_fingerprint,
+                        "batch_status": "running",
+                        "batch_started_at": batch_started,
+                        "batch_finished_at": "",
+                    })
+                    rows.append(row)
+                    writer.writerow(row)
+                    summary_handle.flush()
     batch_finished = utc_now()
     outcome_counts = _batch_outcome_counts(rows)
     batch_status = "completed_with_errors" if outcome_counts["execution_errors"] else "completed"
@@ -511,7 +539,11 @@ def main(argv: list[str] | None = None) -> int:
             batch = load_json(batch_path)
             base_path = resolve_project_path(batch.get("base_config", "configs/experiments/default_experiment.json"))
             cases = expand_cases(batch, load_json(base_path))
-            print(f"批次：{batch.get('batch_name', batch_path.stem)}")
+            preview_fingerprint = fingerprint(sorted(canonical_json(case) for case in cases))
+            preview_name = Path(build_summary_filename(
+                cases, timestamp="preview", batch_fingerprint=preview_fingerprint
+            )).stem
+            print(f"自动生成的批次名称（预览）：{preview_name}")
             print(f"预计实验数量：{len(cases)}")
             for i, case in enumerate(cases, 1):
                 print(f"{i:03d}. {case['experiment_name']} | {case['map'].get('map_name', 'generated')} | "

@@ -117,6 +117,7 @@ class AgentObservation:
     _known_map_snapshot: Any = None
     _visited_snapshot: Any = None
     known_map_version: int = 0
+    known_free_version: int = 0
 
     def __init__(
         self,
@@ -132,6 +133,7 @@ class AgentObservation:
         _known_map_snapshot: Any = None,
         _visited_snapshot: Any = None,
         known_map_version: int = 0,
+        known_free_version: int | None = None,
     ) -> None:
         # Keep the original public constructor keywords while allowing the
         # simulator to pass lazy step-bounded views internally.
@@ -146,6 +148,13 @@ class AgentObservation:
         object.__setattr__(self, "_known_map_snapshot", _known_map_snapshot)
         object.__setattr__(self, "_visited_snapshot", _visited_snapshot)
         object.__setattr__(self, "known_map_version", int(known_map_version))
+        # Older callers and test doubles only provide known_map_version.
+        # Falling back to it preserves their historical cache invalidation.
+        object.__setattr__(
+            self,
+            "known_free_version",
+            int(known_map_version if known_free_version is None else known_free_version),
+        )
 
     @cached_property
     def known_cells(self) -> tuple[ObservationCell, ...]:
@@ -179,6 +188,21 @@ class AgentObservation:
         if self._known_map_snapshot is not None:
             return self._known_map_snapshot.get(position)
         return self.known_map.get(position)
+
+    def _iter_known_items(self):
+        """Yield this decision's known map without public-order sorting.
+
+        This private fast path is for algorithms that only need to build a set
+        or occupancy mask. Public ``known_cells`` and ``known_map`` retain their
+        original deterministic/defensive semantics.
+        """
+        snapshot = self._known_map_snapshot
+        iterator = getattr(snapshot, "iter_items_unsorted", None)
+        if callable(iterator):
+            yield from iterator()
+            return
+        for cell in self._known_cells_view:
+            yield cell.position, cell.state
 
     def has_visited(self, position: Position) -> bool:
         """Test historical visitation without copying the complete visited set."""

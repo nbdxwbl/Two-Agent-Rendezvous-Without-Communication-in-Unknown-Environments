@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from tests.heading_helpers import with_heading
+
 from algorithms.greedy_frontier import GreedyFrontierExplorationPolicy
 from algorithms.shortest_backtracking_dfs import ShortestBacktrackingDFS
 from experiments.experiment_config import ExperimentConfig
@@ -32,8 +34,8 @@ def test_greedy_frontier_uses_left_right_order_for_equal_distance_targets():
     }
     observation = Observation((0, 0), known, visited={(0, 0)})
 
-    left = GreedyFrontierExplorationPolicy("left", "up")
-    right = GreedyFrontierExplorationPolicy("right", "up")
+    left = with_heading(GreedyFrontierExplorationPolicy("left"), "up")
+    right = with_heading(GreedyFrontierExplorationPolicy("right"), "up")
 
     assert left.select_action(observation) is Action.LEFT
     assert left.target == (-1, 0)
@@ -53,7 +55,7 @@ def test_greedy_frontier_navigates_only_through_known_free_cells():
         (2, -1): CellState.OBSTACLE,
     }
     observation = Observation((0, 0), known, visited={(0, 0)})
-    policy = GreedyFrontierExplorationPolicy("left", "up")
+    policy = with_heading(GreedyFrontierExplorationPolicy("left"), "up")
 
     assert policy.select_action(observation) is Action.RIGHT
     assert policy.target == (2, 0)
@@ -67,7 +69,7 @@ def test_greedy_frontier_completes_when_no_reachable_frontier_remains():
         (0, 1): CellState.OBSTACLE,
         (-1, 0): CellState.OBSTACLE,
     }
-    policy = GreedyFrontierExplorationPolicy("left", "up")
+    policy = with_heading(GreedyFrontierExplorationPolicy("left"), "up")
 
     assert policy.select_action(Observation((0, 0), known, visited={(0, 0)})) is Action.WAIT
     assert policy.is_complete
@@ -92,7 +94,7 @@ def test_shortest_backtracking_dfs_uses_shortcut_to_pending_stack_branch():
     }
     visited = {a, b, c, current}
     observation = Observation(current, known, visited=visited)
-    policy = ShortestBacktrackingDFS("left", "right")
+    policy = with_heading(ShortestBacktrackingDFS("left"), "right")
     policy._wall_contacted = True
     policy._stack = [a, b, c, current]
     policy._parent = {a: None, b: a, c: b, current: c}
@@ -126,7 +128,7 @@ def test_shortest_backtracking_dfs_uses_global_frontier_after_stack_is_exhausted
     }
     visited = {current, corridor}
     observation = Observation(current, known, visited=visited)
-    policy = ShortestBacktrackingDFS("left", "up")
+    policy = with_heading(ShortestBacktrackingDFS("left"), "up")
     policy._wall_contacted = True
     policy._stack = [current]
     policy._parent = {current: None}
@@ -182,8 +184,8 @@ def test_new_algorithm_names_are_accepted_by_experiment_config():
 
 
 def test_new_algorithm_configs_are_independent_and_report_private_map_scope():
-    greedy = GreedyFrontierExplorationPolicy("right", "down")
-    shortest = ShortestBacktrackingDFS("left", "up")
+    greedy = with_heading(GreedyFrontierExplorationPolicy("right"), "down")
+    shortest = with_heading(ShortestBacktrackingDFS("left"), "up")
 
     assert greedy.get_config()["information_scope"] == "private_known_map_only"
     assert shortest.get_config()["information_scope"] == "private_known_map_only"
@@ -272,10 +274,10 @@ def test_frontier_policies_explore_a_small_maze_without_unknown_moves():
     start = (1, 1)
 
     greedy_visited = _run_private_map_policy(
-        GreedyFrontierExplorationPolicy("left", "up"), free_cells, start
+        GreedyFrontierExplorationPolicy("left"), free_cells, start
     )
     shortest_visited = _run_private_map_policy(
-        ShortestBacktrackingDFS("left", "up"), free_cells, start
+        ShortestBacktrackingDFS("left"), free_cells, start
     )
 
     assert start in greedy_visited and start in shortest_visited
@@ -304,12 +306,15 @@ def test_cut_dfs_prunes_an_unknown_component_enclosed_by_own_trajectory():
         latest_observation=local,
         known_map_version=len(known),
     )
-    policy = CutDFS("left", "up")
+    policy = with_heading(CutDFS("left"), "up")
     policy._update_pruning(observation)
 
     assert (1, 1) in policy._pruned_cells
     view = _PrunedObservationView(observation, policy._pruned_cells)
-    assert view.known_state((1, 1)) is CellState.OBSTACLE
+    # Pruning is an exploration label, not a physical obstacle. The cell
+    # remains physically UNKNOWN while being excluded from exploration.
+    assert view.known_state((1, 1)) is None
+    assert view.is_pruned((1, 1))
     assert view.known_state((0, 0)) is CellState.FREE
     assert policy.get_config()["pruned_cell_count"] == 1
     assert policy.get_config()["prune_events"] == 1
@@ -328,7 +333,7 @@ def test_cut_dfs_does_not_prune_an_open_trajectory():
         visited_cells=set(path), visit_counts=tuple(), trajectory=path,
         latest_observation=local, known_map_version=len(known),
     )
-    policy = CutDFS("right", "right")
+    policy = with_heading(CutDFS("right"), "right")
     policy._update_pruning(observation)
     assert not policy._pruned_cells
     assert policy.get_config()["prune_events"] == 0
@@ -364,6 +369,6 @@ def test_cut_dfs_does_not_prune_a_ring_with_an_open_gap():
         latest_observation=LocalObservation("A", len(path) - 1, path[-1], tuple()),
         known_map_version=len(known),
     )
-    policy = CutDFS("left", "up")
+    policy = with_heading(CutDFS("left"), "up")
     policy._update_pruning(observation)
     assert not policy._pruned_cells

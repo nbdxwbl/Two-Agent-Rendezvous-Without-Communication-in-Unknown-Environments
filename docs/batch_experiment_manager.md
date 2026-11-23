@@ -4,7 +4,7 @@
 
 A small, sequential batch launcher that reuses `examples.run_experiment.run_from_config`. It does not alter simulation algorithms or the single-run recorder. It creates one summary CSV per batch under `results/batch_summaries/`. The same CSV is opened at batch start and receives one row after each completed case; after the batch ends, its status and finish time are finalized in place.
 
-The CSV filename is generated from the fully expanded experiment cases. Its readable parts identify the algorithm pair(s), A/B initial-heading pair(s), map set, start-seed and algorithm-seed ranges, step limit(s), and case count; a timestamp and parameter fingerprint distinguish individual batch executions. The output remains a CSV file.
+The CSV filename is generated from the fully expanded experiment cases. Its readable parts identify the algorithm pair(s), map set, start-seed and algorithm-seed ranges, step limit(s), and case count; a timestamp and parameter fingerprint distinguish individual batch executions. The output remains a CSV file.
 
 ## Commands
 
@@ -49,3 +49,15 @@ No checkpoint/resume state is written. Batch cases run serially and use the exis
 ### Execution status versus rendezvous outcome
 
 `batch_status` describes whether every case produced a completed run summary without a Python/runtime exception or incomplete run artifact. It is **not** the rendezvous success rate. Each experiment's `status` and `success` fields are the simulation outcome. The batch summary also repeats separate totals for simulation successes, simulation failures, unknown outcomes, and execution errors. A run that ends normally with `timeout` is a completed execution but a failed rendezvous.
+
+## Result-index concurrency and Windows file locks
+
+The experiment index is a cache; each run's `experiment_metadata.json` remains the source record used to rebuild it. Index updates are serialized with both a process-local thread lock and an OS-level lock file (`.experiment_index.lock`) in the result root. The JSON and CSV indexes are written through unique temporary files, followed by an atomic replace. Temporary replace failures caused by Windows access/sharing locks are retried with a bounded backoff.
+
+The JSON index is authoritative. If its update still fails because of a persistent permission/sharing error or an index-lock timeout, the simulation is allowed to continue because its per-run metadata has already been saved. A `.experiment_index.dirty` marker is written when possible; the next index lookup or update rebuilds the cache from run metadata. If only the convenience CSV index is locked (for example, it is open in Excel), the JSON update remains valid and a warning is emitted; close the CSV viewer and rebuild both indexes with:
+
+```powershell
+python -m tools.deduplicate_results --verify
+```
+
+Do not delete `.experiment_index.lock` while experiments are running. The OS releases its lock automatically when the owning process exits; the small lock file itself is intentionally retained.

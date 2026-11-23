@@ -1,0 +1,36 @@
+{
+  "status": "timeout",
+  "success": false,
+  "steps": 7704,
+  "max_steps": 7704,
+  "initial_distance": 9,
+  "final_distance": 2,
+  "map_width": 64,
+  "map_height": 64,
+  "map_free_cells": 3852,
+  "elapsed_seconds": 3.1728111999982502,
+  "started_at": "2026-11-17T14:47:15.085655+00:00",
+  "finished_at": "2026-11-17T14:47:18.258466+00:00",
+  "agent_a": {
+    "move_count": 788,
+    "wait_count": 6916,
+    "blocked_obstacle_count": 0,
+    "blocked_boundary_count": 0,
+    "blocked_action_count": 0,
+    "unique_visited_cells": 728,
+    "visited_cell_ratio": 0.18899273104880582,
+    "known_free_cells": 1311,
+    "known_obstacle_cells": 445
+  },
+  "agent_b": {
+    "move_count": 647,
+    "wait_count": 7057,
+    "blocked_obstacle_count": 0,
+    "blocked_boundary_count": 0,
+    "blocked_action_count": 0,
+    "unique_visited_cells": 633,
+    "visited_cell_ratio": 0.16433021806853582,
+    "known_free_cells": 1192,
+    "known_obstacle_cells": 454
+  }
+}

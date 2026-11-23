@@ -1,5 +1,7 @@
 from types import SimpleNamespace
 
+from tests.heading_helpers import with_heading
+
 from algorithms.edge import Edge
 from algorithms.cut_dfs import CutDFS
 from algorithms.directional_search import ACTION_DELTAS
@@ -31,37 +33,39 @@ def test_edge_keeps_cutdfs_decision_until_wait(monkeypatch):
         calls.append(obs.position)
         return Action.RIGHT
     monkeypatch.setattr(CutDFS, "select_action", base)
-    policy = Edge(handedness="left", initial_heading="up")
+    policy = with_heading(Edge(handedness="left"), "up")
     obs = observation((0, 0), {(0, 0), (1, 0)})
     assert policy.select_action(obs) is Action.RIGHT
     assert not policy._edge_active
     assert calls == [(0, 0)]
 
 
-def test_branch_dead_end_backtracks_without_two_node_oscillation(monkeypatch):
+def test_branch_dead_end_is_traversed_by_directed_outer_cycle_without_early_repeat(monkeypatch):
+    # The current Edge implementation uses a deterministic (position, heading)
+    # outer-face orbit, not the retired candidate-node graph/DFS cruise stack.
     monkeypatch.setattr(CutDFS, "select_action", lambda self, obs: Action.WAIT)
     route = {(0, 1), (1, 1), (2, 1), (1, 0), (1, 2)}
-    policy = Edge(handedness="left", initial_heading="up")
+    policy = with_heading(Edge(handedness="left"), "up")
     current = (1, 1)
-    actions = []
-    positions = [current]
-    for _ in range(12):
+    moved_edges = []
+    visited_positions = {current}
+
+    for _ in range(8):
         action = policy.select_action(observation(current, route))
-        actions.append(action)
-        current = step(current, action)
-        positions.append(current)
-        if policy._edge_stalled:
-            break
+        nxt = step(current, action)
+        assert nxt in route
+        moved_edges.append((current, nxt))
+        visited_positions.add(nxt)
+        current = nxt
 
     assert policy._edge_active
-    assert policy._edge_graph.branch_nodes == frozenset({(1, 1)})
-    assert policy._edge_backtracks >= 1
-    # Each directed candidate edge is used at most once: a dead end may be
-    # returned from once, but it cannot induce repeated A-B-A-B oscillation.
-    moved_edges = [(a, b) for a, b in zip(positions, positions[1:]) if a != b]
-    assert len(moved_edges) == len(set(moved_edges))
-    for a, b in moved_edges:
-        assert policy._edge_graph.contains_edge(a, b)
+    assert len(policy._edge_cycle) == 8
+    assert visited_positions == route
+    # A tree-shaped cross is represented by a closed directed orbit. Each
+    # directed edge appears once before the orbit returns to its start.
+    assert len(moved_edges) == len(set(moved_edges)) == 8
+    assert current == (1, 1)
+    assert len(policy._edge_cycle_state_first) == 8
 
 
 def test_cruise_never_uses_known_free_internal_shortcut(monkeypatch):
@@ -69,7 +73,7 @@ def test_cruise_never_uses_known_free_internal_shortcut(monkeypatch):
     outer_path = {(0, 0), (1, 0), (2, 0), (2, 1), (2, 2), (1, 2), (0, 2), (0, 1)}
     inner_shortcut = {(1, 1)}
     all_free = outer_path | inner_shortcut
-    policy = Edge(handedness="right", initial_heading="right")
+    policy = with_heading(Edge(handedness="right"), "right")
     current = (0, 0)
     for _ in range(10):
         action = policy.select_action(observation(current, all_free))
@@ -80,19 +84,29 @@ def test_cruise_never_uses_known_free_internal_shortcut(monkeypatch):
         current = nxt
 
 
-def test_repeated_state_is_prevented_by_candidate_node_memory(monkeypatch):
+def test_line_corridor_repeats_only_after_complete_directed_outer_cycle(monkeypatch):
+    # Repeated positions are valid in the current state-orbit representation;
+    # repeated (position, heading) states are only revisited after one full
+    # closed cycle, not through a two-node oscillation shortcut.
     monkeypatch.setattr(CutDFS, "select_action", lambda self, obs: Action.WAIT)
     route = {(0, 0), (1, 0), (2, 0)}
-    policy = Edge(handedness="right", initial_heading="right")
+    policy = with_heading(Edge(handedness="right"), "right")
     current = (1, 0)
-    seen = set()
+    actions = []
+    positions = [current]
+
     for _ in range(8):
         action = policy.select_action(observation(current, route))
-        nxt = step(current, action)
-        if nxt == current:
-            break
-        state = (current, nxt, tuple(policy._edge_cruise_stack))
-        assert state not in seen
-        seen.add(state)
-        current = nxt
-    assert policy._edge_stalled
+        actions.append(action)
+        current = step(current, action)
+        positions.append(current)
+
+    assert policy._edge_active
+    assert len(policy._edge_cycle) == 4
+    assert len(policy._edge_cycle_state_first) == 4
+    assert actions == [
+        Action.RIGHT, Action.LEFT, Action.LEFT, Action.RIGHT,
+        Action.RIGHT, Action.LEFT, Action.LEFT, Action.RIGHT,
+    ]
+    assert positions[0] == positions[4] == positions[8] == (1, 0)
+    assert all(position in route for position in positions)

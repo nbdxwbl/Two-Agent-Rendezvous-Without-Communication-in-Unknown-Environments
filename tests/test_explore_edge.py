@@ -1,5 +1,7 @@
 from types import SimpleNamespace
 
+from tests.heading_helpers import with_heading
+
 from algorithms.edge import Edge
 from algorithms.explore_edge import ExploreEdge
 from algorithms.names import (
@@ -40,7 +42,7 @@ def test_explore_edge_is_a_separate_registered_policy():
     assert handedness_from_alias("explore_edge_right") == "right"
     assert algorithm_result_label("explore_edge", "left") == "explore_edge_L"
     assert "explore_edge" in supported_algorithm_names()
-    policy = _make_policy({"name": "explore_edge_right", "initial_heading": "up"})
+    policy = with_heading(_make_policy({"name": "explore_edge_right"}), "up")
     assert isinstance(policy, ExploreEdge)
     assert isinstance(policy, Edge)
     assert policy.handedness == "right"
@@ -57,7 +59,7 @@ def test_explore_edge_example_profile_passes_config_validation():
 def test_open_space_keeps_heading_without_comparing_visibility_gain():
     states = _free_neighborhood()
     observation = _observation(states, visited=((0, 1),))
-    policy = ExploreEdge(handedness="left", initial_heading="up")
+    policy = with_heading(ExploreEdge(handedness="left"), "up")
     policy._physical_observation = observation
     candidates = [
         (Action.LEFT, (-1, 0)),
@@ -83,7 +85,7 @@ def test_known_diagonal_wall_ends_open_space_and_restores_edge_priority():
         position=current,
         visited=((26, 33), current),
     )
-    policy = ExploreEdge(handedness="left", initial_heading="right")
+    policy = with_heading(ExploreEdge(handedness="left"), "right")
     policy._physical_observation = observation
     candidates = [
         (Action.UP, (27, 32)),
@@ -101,7 +103,7 @@ def test_known_diagonal_wall_ends_open_space_and_restores_edge_priority():
 def test_explored_area_boundary_uses_previous_known_free_footprint_not_route():
     states = _free_neighborhood()
     observation = _observation(states)
-    policy = ExploreEdge(handedness="right", initial_heading="right")
+    policy = with_heading(ExploreEdge(handedness="right"), "right")
     policy._physical_observation = observation
     # These are previously observed FREE cells, not necessarily visited cells.
     # Forward (1, 0) is in the old explored area. Moving UP keeps that area on
@@ -119,7 +121,7 @@ def test_explored_area_boundary_uses_previous_known_free_footprint_not_route():
 def test_side_or_diagonal_old_route_contact_does_not_stop_open_straight_motion():
     states = _free_neighborhood()
     observation = _observation(states)
-    policy = ExploreEdge(handedness="right", initial_heading="up")
+    policy = with_heading(ExploreEdge(handedness="right"), "up")
     policy._physical_observation = observation
     # The old explored footprint is beside/diagonal to the current cell, but
     # the forward cell remains new and no wall is known nearby. Rule 1 must
@@ -137,7 +139,7 @@ def test_side_or_diagonal_old_route_contact_does_not_stop_open_straight_motion()
 def test_forward_old_area_stops_open_straight_and_enters_boundary_mode():
     states = _free_neighborhood()
     observation = _observation(states)
-    policy = ExploreEdge(handedness="right", initial_heading="right")
+    policy = with_heading(ExploreEdge(handedness="right"), "right")
     policy._physical_observation = observation
     policy._previous_known_region = {(1, 0), (1, -1)}
     assert not policy._is_open_straight_approach(observation, (0, 0))
@@ -160,7 +162,7 @@ def test_when_no_open_space_or_explored_boundary_use_original_handedness_order()
     # how many unknown cells either next observation might reveal.
     states[(0, -1)] = CellState.OBSTACLE
     observation = _observation(states)
-    policy = ExploreEdge(handedness="left", initial_heading="right")
+    policy = with_heading(ExploreEdge(handedness="left"), "right")
     policy._physical_observation = observation
     candidates = [
         (Action.RIGHT, (1, 0)),
@@ -172,7 +174,7 @@ def test_when_no_open_space_or_explored_boundary_use_original_handedness_order()
 def test_initial_straight_is_not_vetoed_by_other_directions():
     states = _free_neighborhood()
     observation = _observation(states, visited=((0, 1),))
-    policy = ExploreEdge(handedness="left", initial_heading="up")
+    policy = with_heading(ExploreEdge(handedness="left"), "up")
     policy._physical_observation = observation
     assert policy._allow_initial_straight(observation, (0, 0), (0, -1))
 
@@ -191,7 +193,7 @@ def test_side_wall_ends_cruise_and_restores_hand_priority():
         (30, 18): CellState.FREE,
     }
     observation = _observation(states, position=current)
-    policy = ExploreEdge(handedness="left", initial_heading="up")
+    policy = with_heading(ExploreEdge(handedness="left"), "up")
     policy._physical_observation = observation
     policy._previous_known_region = {current, (30, 18), (31, 18)}
     policy._explored_boundary_following = True
@@ -216,7 +218,7 @@ def test_step_51_blue_b_releases_stale_boundary_mode_and_continues_straight():
     current = (29, 14)
     states = _free_neighborhood(current)
     observation = _observation(states, position=current)
-    policy = ExploreEdge(handedness="left", initial_heading="up")
+    policy = with_heading(ExploreEdge(handedness="left"), "up")
     policy._physical_observation = observation
     policy._previous_known_region = {current, (29, 15), (28, 15)}
     policy._explored_boundary_following = True
@@ -241,7 +243,7 @@ def test_side_and_diagonal_walls_both_end_open_straight():
     states = _free_neighborhood(current)
     states[(1, 0)] = CellState.OBSTACLE  # side boundary while heading UP
     observation = _observation(states, position=current)
-    policy = ExploreEdge(handedness="left", initial_heading="up")
+    policy = with_heading(ExploreEdge(handedness="left"), "up")
     policy._physical_observation = observation
     assert not policy._is_open_straight_approach(observation, current)
 
@@ -251,8 +253,8 @@ def test_side_and_diagonal_walls_both_end_open_straight():
     assert not policy._is_open_straight_approach(observation, current)
 
 def test_original_edge_remains_a_distinct_unmodified_class():
-    edge = Edge(handedness="right", initial_heading="up")
-    explore = ExploreEdge(handedness="right", initial_heading="up")
+    edge = with_heading(Edge(handedness="right"), "up")
+    explore = with_heading(ExploreEdge(handedness="right"), "up")
     assert edge.name == "edge"
     assert explore.name == "explore_edge"
     assert edge.get_config()["algorithm"] == "edge"
@@ -272,8 +274,8 @@ def test_uploaded_rooms_16_48_step_41_b_turns_up():
     grid_map = load_movingai_map(
         project_root / "maps" / "benchmarks" / "movingai" / "rooms" / "rooms_16_48.map"
     )
-    policy_a = ExploreEdge(handedness="right", initial_heading="up")
-    policy_b = ExploreEdge(handedness="left", initial_heading="down")
+    policy_a = ExploreEdge(handedness="right")
+    policy_b = ExploreEdge(handedness="left")
     simulator = Simulator(
         grid_map,
         (10, 22),
@@ -281,7 +283,7 @@ def test_uploaded_rooms_16_48_step_41_b_turns_up():
         policy_a,
         policy_b,
         max_steps=4072,
-        algorithm_seed=2031,
+        algorithm_seed=6,
     )
     simulator.initialize()
     for _ in range(41):
@@ -309,10 +311,10 @@ def test_uploaded_rooms_16_48_experiment_finishes_without_blocked_moves():
         grid_map,
         (10, 22),
         (24, 37),
-        ExploreEdge(handedness="right", initial_heading="up"),
-        ExploreEdge(handedness="left", initial_heading="down"),
+        ExploreEdge(handedness="right"),
+        ExploreEdge(handedness="left"),
         max_steps=4072,
-        algorithm_seed=2031,
+        algorithm_seed=6,
     )
     summary = simulator.run()
     assert summary.status is not SimulationStatus.TIMEOUT
@@ -370,7 +372,7 @@ def test_explored_area_following_yields_to_physical_wall_priority():
         states = _free_neighborhood(current)
         states.update(case.get("extra_states", {}))
         observation = _observation(states, position=current)
-        policy = ExploreEdge(handedness="right", initial_heading=case["heading"])
+        policy = with_heading(ExploreEdge(handedness="right"), case["heading"])
         policy._physical_observation = observation
         policy._previous_known_region = set(case["explored"])
         # These seed-2028 snapshots were already in an active boundary-follow
@@ -382,7 +384,7 @@ def test_explored_area_following_yields_to_physical_wall_priority():
         assert action is case["expected"]
 
 
-def test_uploaded_random_low_32_seed2026_replay_completes_in_111_steps():
+def test_random_low_32_seed2026_replay_completes_in_132_steps():
     from pathlib import Path
 
     from algorithms.explore_edge import ExploreEdge
@@ -393,8 +395,8 @@ def test_uploaded_random_low_32_seed2026_replay_completes_in_111_steps():
     grid_map = load_movingai_map(
         project_root / "maps" / "benchmarks" / "movingai" / "random" / "random_low_32.map"
     )
-    policy_a = ExploreEdge(handedness="right", initial_heading="up")
-    policy_b = ExploreEdge(handedness="left", initial_heading="down")
+    policy_a = ExploreEdge(handedness="right")
+    policy_b = ExploreEdge(handedness="left")
     captured = {}
     original_choose = policy_b._choose_frontier_candidate
 
@@ -420,10 +422,10 @@ def test_uploaded_random_low_32_seed2026_replay_completes_in_111_steps():
     summary = simulator.run()
     assert summary.success
     assert captured == {
-        46: (Action.DOWN, Action.DOWN),
+        46: (Action.LEFT, Action.LEFT),
         51: (Action.LEFT, Action.LEFT),
     }
-    assert summary.steps == 111
+    assert summary.steps == 132
     assert summary.agent_a["blocked_action_count"] == 0
     assert summary.agent_b["blocked_action_count"] == 0
     assert summary.agent_a["blocked_obstacle_count"] == 0

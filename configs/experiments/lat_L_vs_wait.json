@@ -24,7 +24,6 @@
     "agent_a": {
       "name": "lat",
       "handedness": "left",
-      "initial_heading": "up",
       "lookahead": 3,
       "beam_width": 16,
       "candidate_limit": 12

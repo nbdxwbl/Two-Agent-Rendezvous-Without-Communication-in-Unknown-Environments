@@ -15,7 +15,6 @@ algorithms should reuse the same saved scenario for fair comparisons.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from hashlib import sha256
 import csv
 import json
 from pathlib import Path
@@ -56,8 +55,7 @@ _INDEX_FIELDS = [
 
 def calculate_map_fingerprint(grid_map: GridMap) -> str:
     """Return a SHA-256 fingerprint of the normalized binary map."""
-    header = f"{grid_map.width}x{grid_map.height}:".encode("ascii")
-    return sha256(header + grid_map.grid.tobytes(order="C")).hexdigest()
+    return grid_map.fingerprint
 
 
 def _normalize_position(value: Sequence[int], field_name: str) -> Position:

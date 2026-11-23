@@ -23,13 +23,11 @@
   "algorithms": {
     "agent_a": {
       "name": "away",
-      "handedness": "left",
-      "initial_heading": "up"
+      "handedness": "left"
     },
     "agent_b": {
       "name": "away",
-      "handedness": "right",
-      "initial_heading": "up"
+      "handedness": "right"
     }
   },
   "simulation": {

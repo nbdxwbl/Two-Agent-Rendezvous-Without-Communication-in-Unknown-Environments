@@ -16,13 +16,11 @@
   "algorithms": {
     "agent_a": {
       "name": "explore_edge",
-      "handedness": "right",
-      "initial_heading": "up"
+      "handedness": "right"
     },
     "agent_b": {
       "name": "explore_edge",
-      "handedness": "left",
-      "initial_heading": "down"
+      "handedness": "left"
     }
   },
   "simulation": {

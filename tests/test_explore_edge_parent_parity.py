@@ -2,6 +2,8 @@
 from types import SimpleNamespace
 from pathlib import Path
 import json
+from tests.heading_helpers import with_heading
+
 from algorithms.edge import Edge
 from algorithms.explore_edge import ExploreEdge
 from algorithms.directional_search import ACTION_DELTAS, known_free_neighbors
@@ -26,7 +28,7 @@ def test_all_initial_wall_layouts_match_edge_for_both_hands_and_headings():
                        for i,p in enumerate(neighbors)})
         for hand in ('left','right'):
             for heading in ACTION_DELTAS:
-                a=Edge(hand,heading);b=ExploreEdge(hand,heading)
+                a=with_heading(Edge(hand),heading.value);b=with_heading(ExploreEdge(hand),heading.value)
                 obs=observation(states)
                 assert b.select_action(obs)==a.select_action(obs),(mask,hand,heading)
                 assert b.search_stack==a.search_stack
@@ -42,31 +44,31 @@ def test_random48_seed2026_first_move_matches_uploaded_edge():
     agent.update_observation(env.observe(p,observer_id='B',step=0));obs=agent.decision_view(0)
     assert obs.known_state((p[0],p[1]-1)) is CellState.OBSTACLE
     for hand in ('left','right'):
-        assert Edge(hand,'down').select_action(obs)==ExploreEdge(hand,'down').select_action(obs)==Action.DOWN
+        assert with_heading(Edge(hand),'down').select_action(obs)==with_heading(ExploreEdge(hand),'down').select_action(obs)==Action.DOWN
 
 
 def test_physical_wall_wins_over_stale_explored_region_override():
     states={(x,y):CellState.FREE for x in (-1,0,1) for y in (-1,0,1)}
     states[(0,-1)]=CellState.OBSTACLE
     for hand in ('left','right'):
-        p=ExploreEdge(hand,'down');p._wall_contacted=True
+        p=with_heading(ExploreEdge(hand),'down');p._wall_contacted=True
         p._previous_known_region={(0,1),(1,0),(-1,0)};p._explored_boundary_following=True
         obs=observation(states)
         candidates=known_free_neighbors(obs,(0,0),Action.DOWN,hand)
-        assert p._choose_frontier_candidate(obs,(0,0),candidates)==Edge(hand,'down')._choose_frontier_candidate(obs,(0,0),candidates)
+        assert p._choose_frontier_candidate(obs,(0,0),candidates)==with_heading(Edge(hand),'down')._choose_frontier_candidate(obs,(0,0),candidates)
         assert not p._explored_boundary_following
 
 
 def test_lost_physical_wall_keeps_forward_motion():
     obs=observation({(x,y):CellState.FREE for x in (-1,0,1) for y in (-1,0,1)})
-    p=ExploreEdge('left','down');p._wall_contacted=True
+    p=with_heading(ExploreEdge('left'),'down');p._wall_contacted=True
     candidates=known_free_neighbors(obs,(0,0),Action.DOWN,'left')
     assert p._choose_frontier_candidate(obs,(0,0),candidates)[0] is Action.DOWN
 
 
 def test_known_unvisited_footprint_can_be_followed_without_trajectory_contact():
     obs=observation({(x,y):CellState.FREE for x in (-2,-1,0,1,2) for y in (-2,-1,0,1,2)})
-    p=ExploreEdge('left','up')
+    p=with_heading(ExploreEdge('left'),'up')
     p._previous_known_region={(0,-1),(1,-1)} # observed, neither physically visited
     candidates=known_free_neighbors(obs,(0,0),Action.UP,'left')
     assert p._choose_frontier_candidate(obs,(0,0),candidates)==(Action.RIGHT,(1,0))

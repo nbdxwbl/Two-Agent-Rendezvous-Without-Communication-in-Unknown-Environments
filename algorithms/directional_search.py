@@ -6,7 +6,9 @@ true GridMap, Environment, or the other agent's state.
 
 from __future__ import annotations
 
+import random
 from collections import deque
+from collections.abc import Container
 from typing import Iterable
 
 from maps.base_map import Position
@@ -23,14 +25,13 @@ ACTION_DELTAS: dict[Action, Position] = {
 _CLOCKWISE = (Action.UP, Action.RIGHT, Action.DOWN, Action.LEFT)
 
 
-def normalize_heading(value: Action | str) -> Action:
-    try:
-        heading = value if isinstance(value, Action) else Action(str(value).lower())
-    except ValueError as exc:
-        raise ValueError("initial_heading must be up, right, down, or left") from exc
-    if heading is Action.WAIT:
-        raise ValueError("WAIT cannot be used as an initial heading")
-    return heading
+def sample_initial_heading(seed: int | None) -> Action:
+    """Sample one cardinal starting heading using this agent's algorithm seed.
+
+    A private RNG keeps heading initialization reproducible without consuming
+    or changing any random stream used by the policy's other mechanisms.
+    """
+    return random.Random(seed).choice(_CLOCKWISE)
 
 
 def action_between(source: Position, target: Position) -> Action:
@@ -243,6 +244,229 @@ def wall_contact_decision(
 
     return False, None
 
+
+
+class PrivateKnownMapIndex:
+    """Incremental indexes over one agent's private, monotonically learned map.
+
+    The index is initialized from the observation once. In the simulator's
+    normal one-decision-per-step flow, subsequent updates are derived only
+    from the latest five-cell local observation. A skipped step or an
+    incompatible observation falls back to a full private-map rebuild.
+
+    ``free_cells`` and ``frontier_gain`` are private derived data: no true-map
+    information or other-agent state is consulted.
+    """
+
+    __slots__ = (
+        "states", "free_cells", "frontier_gain", "_version", "_step",
+        "_is_pruned",
+    )
+
+    def __init__(self) -> None:
+        self.states: dict[Position, CellState] = {}
+        self.free_cells: set[Position] = set()
+        self.frontier_gain: dict[Position, int] = {}
+        self._version: int | None = None
+        self._step: int | None = None
+        self._is_pruned = None
+
+    @staticmethod
+    def _neighbors(position: Position):
+        x, y = position
+        # Keep the same cardinal order used by the public frontier predicate.
+        yield (x, y - 1)
+        yield (x + 1, y)
+        yield (x, y + 1)
+        yield (x - 1, y)
+
+    @staticmethod
+    def _iter_initial_states(observation: AgentObservation):
+        iterator = getattr(observation, "_iter_known_items", None)
+        if callable(iterator):
+            yield from iterator()
+            return
+        known_map = getattr(observation, "known_map", None)
+        if known_map is not None:
+            yield from known_map.items()
+            return
+        private_known = getattr(observation, "_known", None)
+        if isinstance(private_known, dict):
+            yield from private_known.items()
+            return
+        for cell in observation.known_cells:
+            yield cell.position, cell.state
+
+    def _gain(self, position: Position) -> int:
+        is_pruned = self._is_pruned
+        count = 0
+        for neighbor in self._neighbors(position):
+            if is_pruned is not None and is_pruned(neighbor):
+                continue
+            state = self.states.get(neighbor)
+            if state is None or state is CellState.UNKNOWN:
+                count += 1
+        return count
+
+    def _refresh(self, position: Position) -> None:
+        is_pruned = self._is_pruned
+        if (
+            position not in self.free_cells
+            or (is_pruned is not None and is_pruned(position))
+        ):
+            self.frontier_gain.pop(position, None)
+            return
+        gain = self._gain(position)
+        if gain > 0:
+            self.frontier_gain[position] = gain
+        else:
+            self.frontier_gain.pop(position, None)
+
+    def _rebuild(self, observation: AgentObservation) -> None:
+        self.states = dict(self._iter_initial_states(observation))
+        self.free_cells = {
+            position for position, state in self.states.items()
+            if state is CellState.FREE
+        }
+        self.frontier_gain = {}
+        self._is_pruned = getattr(observation, "is_pruned", None)
+        for position in self.free_cells:
+            self._refresh(position)
+        self._version = int(getattr(observation, "known_map_version", 0))
+        self._step = int(getattr(observation, "step", 0))
+
+    def update(self, observation: AgentObservation) -> "PrivateKnownMapIndex":
+        version = int(getattr(observation, "known_map_version", 0))
+        step = int(getattr(observation, "step", 0))
+        is_pruned = getattr(observation, "is_pruned", None)
+        if self._version is None or self._is_pruned != is_pruned:
+            self._rebuild(observation)
+            return self
+        if version == self._version:
+            self._step = step
+            return self
+
+        latest = getattr(observation, "latest_observation", None)
+        cells = getattr(latest, "cells", None)
+        # A single simulator step contributes at most five observed cells.
+        # If the policy missed a step, the latest cross is not a complete delta.
+        if (
+            cells is None
+            or self._step is None
+            or step != self._step + 1
+            or version < self._version
+        ):
+            self._rebuild(observation)
+            return self
+
+        newly_seen = {
+            tuple(cell.position) for cell in cells
+            if tuple(cell.position) not in self.states
+        }
+        if version - self._version != len(newly_seen):
+            self._rebuild(observation)
+            return self
+
+        affected: set[Position] = set()
+        changed = False
+        for cell in cells:
+            position = tuple(cell.position)
+            state = cell.state
+            previous = self.states.get(position)
+            if previous is state:
+                continue
+            changed = True
+            self.states[position] = state
+            if state is CellState.FREE:
+                self.free_cells.add(position)
+            else:
+                self.free_cells.discard(position)
+                self.frontier_gain.pop(position, None)
+            affected.add(position)
+            affected.update(self._neighbors(position))
+
+        # If version advanced but the local observation did not contain all
+        # new cells, do not trust a partial index: rebuild for exactness.
+        if not changed and version != self._version:
+            self._rebuild(observation)
+            return self
+
+        for position in affected:
+            self._refresh(position)
+        self._version = version
+        self._step = step
+        return self
+
+    def is_frontier(self, position: Position) -> bool:
+        return position in self.frontier_gain
+
+
+def known_free_bfs_first_frontier(
+    free_cells: set[Position],
+    frontier_cells: Container[Position],
+    start: Position,
+    heading: Action,
+    handedness: str,
+    *,
+    excluded: set[Position] | None = None,
+) -> list[Position] | None:
+    """Return the first frontier in the original deterministic BFS visit order.
+
+    The search terminates when the first qualifying node is dequeued. This is
+    exactly the first candidate that the previous full-tree implementation
+    would select, while avoiding traversal of the rest of the known component.
+    """
+    if start not in free_cells:
+        return None
+    excluded = excluded if excluded is not None else set()
+    deltas = tuple(ACTION_DELTAS[a] for a in relative_action_order(heading, handedness))
+    queue = deque([start])
+    parent: dict[Position, Position | None] = {start: None}
+    while queue:
+        current = queue.popleft()
+        if current != start and current in frontier_cells and current not in excluded:
+            return reconstruct_known_map_path(parent, current)
+        x, y = current
+        for dx, dy in deltas:
+            neighbor = (x + dx, y + dy)
+            if neighbor in parent or neighbor not in free_cells:
+                continue
+            parent[neighbor] = current
+            queue.append(neighbor)
+    return None
+
+
+def known_free_shortest_path(
+    free_cells: set[Position],
+    start: Position,
+    goal: Position,
+    heading: Action,
+    handedness: str,
+) -> list[Position] | None:
+    """Find a shortest known-FREE route, stopping as soon as goal is found.
+
+    Neighbor expansion order matches ``known_map_bfs_tree``; consequently the
+    chosen shortest route and all tie breaks remain identical.
+    """
+    if start == goal:
+        return [start]
+    if start not in free_cells or goal not in free_cells:
+        return None
+    deltas = tuple(ACTION_DELTAS[a] for a in relative_action_order(heading, handedness))
+    queue = deque([start])
+    parent: dict[Position, Position | None] = {start: None}
+    while queue:
+        current = queue.popleft()
+        x, y = current
+        for dx, dy in deltas:
+            neighbor = (x + dx, y + dy)
+            if neighbor in parent or neighbor not in free_cells:
+                continue
+            parent[neighbor] = current
+            if neighbor == goal:
+                return reconstruct_known_map_path(parent, goal)
+            queue.append(neighbor)
+    return None
 
 def known_map_bfs_tree(
     observation: AgentObservation,

@@ -2,6 +2,7 @@ from maps.map_generator import generate_empty_map
 from simulation.agent import Agent
 from simulation.environment import Environment
 from simulation.records import CellState
+from simulation.records import AgentObservation, LocalObservation, ObservationCell
 
 
 def test_agents_keep_independent_private_maps():
@@ -56,3 +57,77 @@ def test_old_decision_snapshot_does_not_expose_later_observations():
     assert (3, 1) not in old_view.visited_cells
     assert len(old_view.trajectory) == 1
     assert old_view.known_map_version < agent.decision_view(step=1).known_map_version
+
+
+def test_known_free_version_changes_only_when_free_graph_changes():
+    agent = Agent("A", (0, 0))
+    initial = LocalObservation(
+        observer_id="A",
+        step=0,
+        center=(0, 0),
+        cells=(
+            ObservationCell((0, 0), CellState.FREE),
+            ObservationCell((1, 0), CellState.FREE),
+            ObservationCell((0, 1), CellState.OBSTACLE),
+        ),
+    )
+    agent.update_observation(initial)
+    first = agent.decision_view(step=0)
+
+    obstacle_only = LocalObservation(
+        observer_id="A",
+        step=1,
+        center=(0, 0),
+        cells=(
+            ObservationCell((0, 0), CellState.FREE),
+            ObservationCell((1, 0), CellState.FREE),
+            ObservationCell((0, 1), CellState.OBSTACLE),
+            ObservationCell((-1, 0), CellState.OBSTACLE),
+        ),
+    )
+    agent.update_observation(obstacle_only)
+    second = agent.decision_view(step=1)
+
+    assert second.known_map_version > first.known_map_version
+    assert second.known_free_version == first.known_free_version
+
+    free_addition = LocalObservation(
+        observer_id="A",
+        step=2,
+        center=(0, 0),
+        cells=(
+            ObservationCell((0, 0), CellState.FREE),
+            ObservationCell((1, 0), CellState.FREE),
+            ObservationCell((0, 1), CellState.OBSTACLE),
+            ObservationCell((-1, 0), CellState.OBSTACLE),
+            ObservationCell((0, -1), CellState.FREE),
+        ),
+    )
+    agent.update_observation(free_addition)
+    third = agent.decision_view(step=2)
+
+    assert third.known_map_version > second.known_map_version
+    assert third.known_free_version > second.known_free_version
+    assert first.known_free_version < third.known_free_version
+
+
+def test_legacy_agent_observation_constructor_falls_back_to_map_version():
+    local = LocalObservation(
+        observer_id="A",
+        step=0,
+        center=(0, 0),
+        cells=(ObservationCell((0, 0), CellState.FREE),),
+    )
+    observation = AgentObservation(
+        agent_id="A",
+        step=0,
+        position=(0, 0),
+        known_cells=(ObservationCell((0, 0), CellState.FREE),),
+        visited_cells=((0, 0),),
+        visit_counts=(((0, 0), 1),),
+        trajectory=((0, 0),),
+        latest_observation=local,
+        known_map_version=9,
+    )
+
+    assert observation.known_free_version == observation.known_map_version == 9

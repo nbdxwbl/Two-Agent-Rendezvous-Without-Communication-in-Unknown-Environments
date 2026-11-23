@@ -34,15 +34,15 @@ def test_exterior_flood_blocks_only_visited_route_not_physical_cell_states():
     route = _ring(0, 4)
     states = {
         (2, 2): CellState.OBSTACLE,
-        (2, 1): CellState.BOUNDARY,
+        (2, 1): CellState.OBSTACLE,
         (1, 2): CellState.UNKNOWN,
         (-1, 1): CellState.OBSTACLE,
-        (-1, 2): CellState.BOUNDARY,
+        (-1, 2): CellState.OBSTACLE,
         (-1, 3): CellState.UNKNOWN,
     }
     graph = extract_outer_perimeter(_observation(route, states))
 
-    # The route ring blocks the center, while walls, BOUNDARY, and UNKNOWN
+    # The route ring blocks the center, while walls and UNKNOWN
     # remain transparent to the identification flood when they are not route.
     assert (2, 2) not in graph.exterior_cells
     assert (2, 1) not in graph.exterior_cells  # it is inside the closed ring
@@ -149,3 +149,8 @@ def test_empty_or_unverifiable_private_route_produces_no_candidates():
     graph_without_state = extract_outer_perimeter(no_private_state)
     assert not graph_without_state.route_nodes
     assert not graph_without_state.candidate_nodes
+
+
+def test_legacy_boundary_serialization_normalizes_to_obstacle():
+    cell = ObservationCell.from_dict({"position": [3, 4], "state": "BOUNDARY"})
+    assert cell.state is CellState.OBSTACLE

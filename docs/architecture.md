@@ -82,7 +82,10 @@ Built-in policies use:
 
 - `known_state(position)` for O(1) known-cell lookup;
 - `has_visited(position)` for O(1) historical-visit lookup;
-- `known_map` only when a defensive full dictionary copy is explicitly required.
+- `known_map` only when a defensive full dictionary copy is explicitly required;
+- a private unsorted known-map item iterator for set/mask construction where row-major ordering is unnecessary.
+
+CutDFS maintains monotonic visible/FREE/unvisited caches from each five-cell observation. ExploreEdge incrementally advances its previous-known FREE footprint, and Away maintains row/column indexes for its lane counts. These caches do not widen the policy's information boundary.
 
 Iterating the complete `known_cells`, `visited_cells`, `visit_counts`, or `trajectory` view materializes/sorts data lazily. This is a programming-level information boundary for project policies, not a security sandbox against arbitrary Python code.
 
@@ -102,7 +105,7 @@ The greedy frontier policy chooses the nearest reachable known frontier. The Sch
 4. Apply both outcomes.
 5. Update each agent's private observation and memory.
 6. Evaluate rendezvous and termination.
-7. Stream the resulting `StepRecord` to the recorder.
+7. Build/retain/stream a `StepRecord` when requested. In summary-only `run()` mode (`retain_history=False`, no recorder, no callback), the simulator skips the unused per-step record object; public `step()` still returns a record.
 
 No policy receives the peer's position, peer memory, or the ground-truth map. Diagonal rendezvous is checked by the simulator only when both orthogonal side cells are traversable; this terminal check is not included in policy observations.
 
@@ -110,7 +113,13 @@ No policy receives the peer's position, peer memory, or the ground-truth map. Di
 
 Each execution receives a unique run ID and is stored as:
 
-`<root>/<algorithm-pair>/<heading-pair>/<map-id>/<experiment-name>/<run-id>/`
+`<root>/<algorithm-pair>/<map-id>/<experiment-name>/<run-id>/`
+
+The actual A/B initial-heading pair remains available in run metadata and the index; it is not a directory level.
 
 A repeated run is retained as another run, not overwritten. The run folder contains `experiment_metadata.json`, `config_snapshot.json`, `map_snapshot.map`, `steps.jsonl`, `trajectory.csv`, and `summary.json`. The JSON/CSV index is incrementally updated. `rebuild_index()` is reserved for manual moves/deletions or recovery after index damage.
 
+
+## 8. Runtime performance safeguards
+
+The optimized pruning and summary-only paths, their static-map assumptions, paired behavior checks, and 512×512 performance benchmarks are documented in [`performance_optimization.md`](performance_optimization.md). The normal recorder path and public single-step debugging contract remain unchanged.

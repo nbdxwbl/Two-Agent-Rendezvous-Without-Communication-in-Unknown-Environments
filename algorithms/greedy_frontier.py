@@ -7,10 +7,10 @@ from simulation.records import Action, AgentObservation
 from algorithms.base_algorithm import BaseAlgorithm
 from algorithms.directional_search import (
     action_between,
-    is_known_frontier,
-    known_map_bfs_tree,
-    normalize_heading,
-    reconstruct_known_map_path,
+    PrivateKnownMapIndex,
+    known_free_bfs_first_frontier,
+    known_free_shortest_path,
+    sample_initial_heading,
 )
 
 
@@ -29,20 +29,20 @@ class GreedyFrontierExplorationPolicy(BaseAlgorithm):
     def __init__(
         self,
         handedness: str = "left",
-        initial_heading: Action | str = Action.UP,
     ) -> None:
         if handedness not in {"left", "right"}:
             raise ValueError("handedness must be 'left' or 'right'")
         self.handedness = handedness
-        self.initial_heading = normalize_heading(initial_heading)
         self.reset()
 
     def reset(self, seed: int | None = None) -> None:
+        self.initial_heading = sample_initial_heading(seed)
         self._heading = self.initial_heading
         self._target: Position | None = None
         self._path: list[Position] | None = None
         self._path_version = -1
         self._resolved_frontiers: set[Position] = set()
+        self._map_index = PrivateKnownMapIndex()
         self._complete = False
         self._targets_selected = 0
         self._targets_reached = 0
@@ -81,18 +81,18 @@ class GreedyFrontierExplorationPolicy(BaseAlgorithm):
         self, observation: AgentObservation
     ) -> tuple[Position, list[Position]] | None:
         current = observation.position
-        parent, _, visit_order = known_map_bfs_tree(
-            observation, current, self._heading, self.handedness
+        index = self._map_index.update(observation)
+        path = known_free_bfs_first_frontier(
+            index.free_cells,
+            index.frontier_gain,
+            current,
+            self._heading,
+            self.handedness,
+            excluded=self._resolved_frontiers,
         )
-        for candidate in visit_order:
-            if candidate == current or candidate in self._resolved_frontiers:
-                continue
-            if not is_known_frontier(observation, candidate):
-                continue
-            path = reconstruct_known_map_path(parent, candidate)
-            if path is not None:
-                return candidate, path
-        return None
+        if path is None:
+            return None
+        return path[-1], path
 
     def _clear_target(self) -> None:
         self._target = None
@@ -104,13 +104,12 @@ class GreedyFrontierExplorationPolicy(BaseAlgorithm):
             return Action.WAIT
 
         current = observation.position
+        index = self._map_index.update(observation)
         if self._target == current:
             self._targets_reached += 1
             self._resolved_frontiers.add(current)
             self._clear_target()
-        elif self._target is not None and not is_known_frontier(
-            observation, self._target
-        ):
+        elif self._target is not None and not index.is_frontier(self._target):
             self._clear_target()
 
         if self._target is None:
@@ -135,10 +134,13 @@ class GreedyFrontierExplorationPolicy(BaseAlgorithm):
             or not self._path
             or self._path_version != observation.known_map_version
         ):
-            parent, _, _ = known_map_bfs_tree(
-                observation, current, self._heading, self.handedness
+            self._path = known_free_shortest_path(
+                index.free_cells,
+                current,
+                self._target,
+                self._heading,
+                self.handedness,
             )
-            self._path = reconstruct_known_map_path(parent, self._target)
             self._path_version = observation.known_map_version
             self._path_replans += 1
 

@@ -1,4 +1,5 @@
 import json
+import pytest
 
 from maps.map_generator import generate_empty_map
 from maps.generated_map_manager import save_generated_map
@@ -6,6 +7,7 @@ from simulation.records import Action, SimulationStatus
 from simulation.recorder import SimulationRecorder
 from simulation.simulator import Simulator
 from experiments.run_manager import SimulationRunManager
+from experiments.experiment_config import ExperimentConfig
 
 
 class FixedPolicy:
@@ -74,8 +76,8 @@ def test_named_experiment_save_search_and_stream_records(tmp_path):
 
     assert result_directory.parent.name == "crossing-smoke-test"
     assert result_directory.parent.parent.name == "open_5x3"
-    assert result_directory.parent.parent.parent.name == "up_up"
-    assert result_directory.parent.parent.parent.parent.name == "test_right__test_left"
+    assert result_directory.parent.parent.parent.name == "test_right__test_left"
+    assert result_directory.parent.parent.parent.parent == tmp_path / "simulations"
     assert (result_directory / "steps.jsonl").read_text(encoding="utf-8").count("\n") == 2
 
 
@@ -166,8 +168,8 @@ def test_experiment_config_accepts_dynamic_two_n_step_limit(tmp_path):
         },
         "scenario": {"start_seed": 2026, "connectivity": 4},
         "algorithms": {
-            "agent_a": {"name": "random_walk", "initial_heading": "up"},
-            "agent_b": {"name": "random_walk", "initial_heading": "up"},
+            "agent_a": {"name": "random_walk"},
+            "agent_b": {"name": "random_walk"},
         },
         "simulation": {"max_steps": "2n", "algorithm_seed": 2026},
         "visualization": {"mode": "headless", "interval_ms": 180},
@@ -215,3 +217,13 @@ def test_result_search_uses_cached_index_without_recursive_rebuild(tmp_path, mon
     matches = manager.find_experiments("cached-index", map_id="map-a")
     assert len(matches) == 1
     assert matches[0]["relative_path"] == result.relative_to(manager.root_directory).as_posix()
+
+
+
+def test_manual_initial_heading_is_rejected_from_algorithm_config():
+    config = json.loads(
+        json.dumps(ExperimentConfig.load("configs/experiments/default_experiment.json").data)
+    )
+    config["algorithms"]["agent_a"]["initial_heading"] = "up"
+    with pytest.raises(ValueError, match="initial_heading is no longer supported"):
+        ExperimentConfig._validate(config)

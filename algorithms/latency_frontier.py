@@ -17,7 +17,7 @@ from algorithms.directional_search import (
     action_between,
     is_known_frontier,
     known_map_bfs_tree,
-    normalize_heading,
+    sample_initial_heading,
     reconstruct_known_map_path,
 )
 
@@ -54,7 +54,6 @@ class LatencyFrontierPolicy(BaseAlgorithm):
     def __init__(
         self,
         handedness: str = "left",
-        initial_heading: Action | str = Action.UP,
         *,
         lookahead: int = 3,
         beam_width: int = 16,
@@ -65,13 +64,13 @@ class LatencyFrontierPolicy(BaseAlgorithm):
         if lookahead < 1 or beam_width < 1 or candidate_limit < 1:
             raise ValueError("lookahead, beam_width, and candidate_limit must be positive")
         self.handedness = handedness
-        self.initial_heading = normalize_heading(initial_heading)
         self.lookahead = int(lookahead)
         self.beam_width = int(beam_width)
         self.candidate_limit = int(candidate_limit)
         self.reset()
 
     def reset(self, seed: int | None = None) -> None:
+        self.initial_heading = sample_initial_heading(seed)
         self._heading = self.initial_heading
         self._target: Position | None = None
         self._path: list[Position] | None = None

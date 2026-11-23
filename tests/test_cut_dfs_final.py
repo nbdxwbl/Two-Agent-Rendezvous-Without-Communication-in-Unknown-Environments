@@ -4,6 +4,8 @@ import ast
 import json
 from pathlib import Path
 
+from tests.heading_helpers import with_heading
+
 from algorithms.names import (
     algorithm_result_label,
     canonical_algorithm_name,
@@ -14,10 +16,10 @@ from algorithms.cut_dfs import CutDFS
 
 
 def test_cut_dfs_is_registered_and_constructible_with_short_evacuation():
-    policy = CutDFS(handedness="left", initial_heading="up")
+    policy = with_heading(CutDFS(handedness="left"), "up")
     assert policy.name == "cut_dfs"
     assert hasattr(policy, "_evacuation_path")
-    assert policy.get_config()["post_pruning_evacuation"] == "shortest_known_free_path_to_unpruned_exit"
+    assert policy.get_config()["post_pruning_evacuation"] == "shortest_bfs_to_nearest_pending_dfs_ancestor"
 
 
 def test_cut_dfs_alias_and_result_labels():

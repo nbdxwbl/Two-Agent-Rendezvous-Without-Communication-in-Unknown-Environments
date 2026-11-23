@@ -37,20 +37,20 @@ def test_name_comes_from_final_parameters():
         "algorithm_pairs": [
             {
                 "name": "WRONG",
-                "agent_a": {"name": "edge", "handedness": "right", "initial_heading": "up"},
-                "agent_b": {"name": "edge", "handedness": "left", "initial_heading": "down"},
+                "agent_a": {"name": "edge", "handedness": "right"},
+                "agent_b": {"name": "edge", "handedness": "left"},
             }
         ]
     }
     name = expand_cases(batch, base)[0]["experiment_name"]
     assert "WRONG" not in name
-    assert "edge_R_up_edge_L_down" in name
+    assert "edge_R_edge_L" in name
 
 
 def test_edge_profile_is_registered_and_loadable():
     config = ExperimentConfig.load("configs/experiments/edge_dual_left_right.json")
     assert config.data["algorithms"]["agent_a"]["name"] == "edge"
     assert config.data["algorithms"]["agent_b"]["name"] == "edge"
-    policy = _make_policy({"name": "edge_left", "initial_heading": "up"})
+    policy = _make_policy({"name": "edge_left"})
     assert isinstance(policy, Edge)
     assert policy.name == "edge"

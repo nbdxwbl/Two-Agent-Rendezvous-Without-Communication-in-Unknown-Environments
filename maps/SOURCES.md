@@ -10,9 +10,11 @@
 - License stated by source: Open Data Commons Attribution License (ODC-By)
 - Suggested citation: Nathan R. Sturtevant (2012), “Benchmarks for Grid-Based Pathfinding,” IEEE Transactions on Computational Intelligence and AI in Games, 4(2), 144–148.
 
-The active maps in this package are derived crops, not original official small-size maps. Their exact source filenames, SHA-256 checksums, crop origins, dimensions, and connectivity-filtering counts are stored in `map_registry.json`.
+The current package retains 51 original 512x512 source maps (18 Maze, 21 Random, and 12 Rooms) without cropping or resampling. It also includes nine derived small research maps, whose source filenames, SHA-256 checksums, crop origins, dimensions, and connectivity-filtering counts are recorded in `map_registry.json`. The retained originals are a project-selected subset of the upstream dataset, not its complete 170-map set.
 
-## Additional candidate sources (not bundled as active maps)
+The registry contains 60 active entries (51 original maps plus nine derived maps) and three inactive reference copies. `map_catalog.csv` exports all 63 existing registry entries. The three files under `benchmarks/movingai/source_archive/` are reference-only and are not selectable by active experiment configurations.
+
+## Additional candidate sources (not bundled)
 
 - MovingAI Dragon Age: Origins: https://movingai.com/benchmarks/dao/index.html
 - Grid-Based Path Planning Competition 2014: https://benchmarks.pathfinding.ai/2d-benchmarks/grid-maps/

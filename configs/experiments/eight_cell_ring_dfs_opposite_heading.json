@@ -22,18 +22,16 @@
   "algorithms": {
     "agent_a": {
       "name": "dfs",
-      "handedness": "left",
-      "initial_heading": "up"
+      "handedness": "left"
     },
     "agent_b": {
       "name": "dfs",
-      "handedness": "right",
-      "initial_heading": "down"
+      "handedness": "right"
     }
   },
   "simulation": {
     "max_steps": "2n",
-    "algorithm_seed": 2026
+    "algorithm_seed": 6
   },
   "visualization": {
     "mode": "headless",

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-import hashlib
 import json
 import time
 from numbers import Integral
@@ -34,8 +33,7 @@ def _utc_now() -> str:
 
 
 def _map_fingerprint(grid_map: GridMap) -> str:
-    header = f"{grid_map.width}x{grid_map.height}:".encode("ascii")
-    return hashlib.sha256(header + grid_map.grid.tobytes(order="C")).hexdigest()
+    return grid_map.fingerprint
 
 
 def _algorithm_name(algorithm: Any) -> str:
@@ -60,7 +58,7 @@ def _component_cells(grid_map: GridMap, start: Position) -> set[Position]:
 
 def _component_size(grid_map: GridMap, start: Position) -> int:
     """Return the true four-connected free-cell component size."""
-    return len(_component_cells(grid_map, start))
+    return grid_map.component_info(start, 4)[1]
 
 
 class Simulator:
@@ -127,14 +125,13 @@ class Simulator:
             connectivity=4,
         )
 
-        # Freeze a private map copy so the environment remains static even if
-        # the caller later edits or reuses the original GridMap object.
-        self.grid_map = GridMap(
-            grid=grid_map.grid.copy(),
-            metadata=dict(grid_map.metadata),
-            source_path=grid_map.source_path,
-        )
-        self.grid_map.grid.setflags(write=False)
+        # A bytes-backed registry snapshot is safe to share. All other inputs
+        # are copied once into immutable bytes, preserving the simulator's
+        # static-world guarantee even if a caller toggles NumPy WRITEABLE flags.
+        if grid_map.has_immutable_storage:
+            self.grid_map = grid_map.shared_immutable_view()
+        else:
+            self.grid_map = grid_map.immutable_copy()
         self.map_fingerprint = (
             _validated_map_fingerprint
             if _validated_map_fingerprint is not None
@@ -149,16 +146,12 @@ class Simulator:
         self.start_b = (int(start_b[0]), int(start_b[1]))
         self.algorithm_a = algorithm_a
         self.algorithm_b = algorithm_b
-        # One traversal determines both connectivity and component size when
-        # A and B share a component. The previous implementation traversed the
-        # same component three times during construction.
-        component_a = _component_cells(self.grid_map, self.start_a)
-        self.component_size_a = len(component_a)
-        self.same_start_component = self.start_b in component_a
-        if self.same_start_component:
-            self.component_size_b = self.component_size_a
-        else:
-            self.component_size_b = _component_size(self.grid_map, self.start_b)
+        # The simulator map is immutable from this point onward. Its compact
+        # component labels are cached on the GridMap and can be shared by later
+        # simulations using the same registry-backed map.
+        label_a, self.component_size_a = self.grid_map.component_info(self.start_a, 4)
+        label_b, self.component_size_b = self.grid_map.component_info(self.start_b, 4)
+        self.same_start_component = label_a != 0 and label_a == label_b
         self.common_component_size = self.component_size_a if self.same_start_component else None
         self.step_limit_rule = "2n" if dynamic_step_limit else "fixed"
         if dynamic_step_limit:
@@ -413,11 +406,13 @@ class Simulator:
             )
         return normalize_action(selected)
 
-    def step(self) -> StepRecord | None:
-        """Execute one synchronous joint-action time step.
+    def _step_impl(self, *, build_record: bool) -> StepRecord | None:
+        """Advance one joint step, optionally omitting an unused StepRecord.
 
-        Returns None when the simulation is already terminal. Calling step()
-        before initialize() initializes the simulation automatically.
+        Public ``step()`` always builds and returns its record. ``run()`` may
+        use the no-record branch only when history, a recorder, and callbacks
+        are all disabled; policy inputs, movement resolution, observations,
+        counters, rendezvous checks, and terminal conditions remain identical.
         """
         if not self._initialized:
             self.initialize()
@@ -468,6 +463,12 @@ class Simulator:
         else:
             self.status = SimulationStatus.RUNNING
 
+        need_record = build_record or self.retain_history or self.recorder is not None
+        if not need_record:
+            if self.status.is_terminal:
+                self._finalize()
+            return None
+
         event = self._status_event(self.status)
         if event is None and result_a.target == result_b.target:
             if result_a.final_position == result_b.final_position:
@@ -502,6 +503,14 @@ class Simulator:
             self._finalize()
         return record
 
+    def step(self) -> StepRecord | None:
+        """Execute one synchronous joint-action time step.
+
+        Returns None when the simulation is already terminal. Calling step()
+        before initialize() initializes the simulation automatically.
+        """
+        return self._step_impl(build_record=True)
+
     def run(self, *, on_step: StepCallback | None = None) -> SimulationSummary:
         """Run until success, static unreachability, or the configured step limit.
 
@@ -513,10 +522,16 @@ class Simulator:
         if on_step is not None and not was_initialized:
             on_step(self, initial_record)
 
+        summary_only_fast_path = (
+            not self.retain_history and self.recorder is None and on_step is None
+        )
         while not self.status.is_terminal:
-            record = self.step()
-            if record is not None and on_step is not None:
-                on_step(self, record)
+            if summary_only_fast_path:
+                self._step_impl(build_record=False)
+            else:
+                record = self.step()
+                if record is not None and on_step is not None:
+                    on_step(self, record)
 
         self._finalize()
         assert self._summary is not None

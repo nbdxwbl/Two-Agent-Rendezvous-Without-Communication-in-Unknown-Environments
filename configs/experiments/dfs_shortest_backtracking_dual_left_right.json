@@ -23,13 +23,11 @@
   "algorithms": {
     "agent_a": {
       "name": "short_dfs",
-      "handedness": "left",
-      "initial_heading": "up"
+      "handedness": "left"
     },
     "agent_b": {
       "name": "short_dfs",
-      "handedness": "right",
-      "initial_heading": "up"
+      "handedness": "right"
     }
   },
   "simulation": {

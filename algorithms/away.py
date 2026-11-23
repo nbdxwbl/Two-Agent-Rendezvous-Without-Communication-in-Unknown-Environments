@@ -1,202 +1,326 @@
-"""ExploreEdge variant that compares explored half-planes only at front walls."""
+"""ExploreEdge with lazy, count-based three-lane explored-area prioritization."""
 from __future__ import annotations
 
+from algorithms.edge import Edge
 from algorithms.explore_edge import ExploreEdge
 from algorithms.directional_search import ACTION_DELTAS, turn_action
-from simulation.records import Action, AgentObservation, CellState
 from maps.base_map import Position
+from simulation.records import Action, AgentObservation, CellState
 
 
 class Away(ExploreEdge):
-    """Continue straight unless a front wall requires a turn.
+    """ExploreEdge with three-row priority on local exploration decisions.
 
-    At a front-wall encounter, compare the number of privately known FREE
-    cells on either side of the line through the agent parallel to the wall
-    normal. Prefer the legal tangent leading into the less explored half-plane;
-    ties use the configured left/right priority.
+    Relative to the current heading, Away inspects three forward lanes in the
+    agent's private, previously explored FREE footprint:
 
-    Unlike the previous implementation, Away does not latch a local wall hand
-    or follow a physical wall after turning. ExploreEdge's explored-footprint
-    boundary rule, DFS/CutDFS navigation and the inherited final Edge cruise
-    remain intact.
+    * front: the lane directly ahead;
+    * left: the parallel lane one cell to the left;
+    * right: the parallel lane one cell to the right.
+
+    Candidate lanes are ranked by the number of previously explored FREE cells:
+    fewer explored cells means higher priority. If the best candidate rows have
+    the same count, ExploreEdge keeps its original open-space, explored-boundary,
+    wall-contact, and handedness decisions.
+
+    Reserved BFS backtracking/evacuation routes and the Edge perimeter fallback
+    bypass Away detection. Detection is lazy: it runs only if the inherited
+    decision reaches a local exploration hook. When a BFS route reaches its
+    target branch point, local exploration resumes in that same decision and
+    Away detection is therefore re-enabled immediately.
     """
 
     name = "away"
-    VERSION = "1.2"
+    VERSION = "3.3"
 
     def reset(self, seed: int | None = None) -> None:
         super().reset(seed=seed)
-        self._away_checks = 0
-        self._away_ties = 0
-        self._away_forced_turns = 0
-        self._away_blocked_preference_fallbacks = 0
-        self._away_no_tangent_fallbacks = 0
-        self._away_last_counts: tuple[int, int] | None = None
+        self._away_detection_enabled = True
+        self._away_scan_active = False
+        self._away_row_states: dict[str, int] | None = None
+        self._away_scan_position: Position | None = None
+        self._away_scan_heading: Action | None = None
+        self._away_scan_step: int | None = None
+        self._away_detection_steps = 0
+        self._away_priority_overrides = 0
+        self._away_initial_straight_overrides = 0
+        self._away_initial_alignment_overrides = 0
+        self._away_last_row_states: dict[str, int] | None = None
+        self._explored_by_x: dict[int, set[int]] = {}
+        self._explored_by_y: dict[int, set[int]] = {}
+        self._explored_index_source_id = id(self._previous_known_region)
+        self._explored_index_size = 0
+
+    def _ensure_explored_line_index(self) -> None:
+        """Rebuild the line index only if callers replaced the backing set."""
+        if (
+            self._explored_index_source_id == id(self._previous_known_region)
+            and self._explored_index_size == len(self._previous_known_region)
+        ):
+            return
+        by_x: dict[int, set[int]] = {}
+        by_y: dict[int, set[int]] = {}
+        for x, y in self._previous_known_region:
+            by_x.setdefault(x, set()).add(y)
+            by_y.setdefault(y, set()).add(x)
+        self._explored_by_x = by_x
+        self._explored_by_y = by_y
+        self._explored_index_source_id = id(self._previous_known_region)
+        self._explored_index_size = len(self._previous_known_region)
+
+    def _index_new_previous_known_cells(self, cells) -> None:
+        """Insert newly committed FREE cells into the row/column index."""
+        self._ensure_explored_line_index()
+        for cell in cells:
+            if cell.state is not CellState.FREE:
+                continue
+            position = cell.position
+            if position in self._previous_known_region:
+                continue
+            self._previous_known_region.add(position)
+            x, y = position
+            self._explored_by_x.setdefault(x, set()).add(y)
+            self._explored_by_y.setdefault(y, set()).add(x)
+            self._explored_index_size += 1
+
+    def _detect_rows(
+        self, observation: AgentObservation, current: Position
+    ) -> dict[str, int]:
+        """Count explored FREE cells in the forward ray and side parallel rows.
+
+        The front lane starts one cell ahead of the agent and extends forward.
+        The left and right lanes are the complete parallel grid lines one cell
+        to either side of the agent; they include cells both ahead of and behind
+        the current position. This is important when an agent has already
+        explored a side row and then moves past those cells.
+
+        Only cells in ExploreEdge's previous known-FREE footprint count; walls,
+        UNKNOWN cells, and the current cell do not count as explored cells.
+        """
+        # Index the accumulated FREE footprint by rows and columns. The three
+        # lane counts are line/ray queries, so scanning every previously known
+        # cell at every decision is unnecessary.
+        self._ensure_explored_line_index()
+        fx, fy = ACTION_DELTAS[self._heading]
+        left_action = turn_action(self._heading, "left")
+        right_action = turn_action(self._heading, "right")
+        lx, ly = ACTION_DELTAS[left_action]
+        rx, ry = ACTION_DELTAS[right_action]
+        cx, cy = current
+
+        if fx:
+            front_line = self._explored_by_y.get(cy, ())
+            front_count = sum(value < cx for value in front_line) if fx < 0 else sum(
+                value > cx for value in front_line
+            )
+            left_count = len(self._explored_by_y.get(cy + ly, ()))
+            right_count = len(self._explored_by_y.get(cy + ry, ()))
+        else:
+            front_line = self._explored_by_x.get(cx, ())
+            front_count = sum(value < cy for value in front_line) if fy < 0 else sum(
+                value > cy for value in front_line
+            )
+            left_count = len(self._explored_by_x.get(cx + lx, ()))
+            right_count = len(self._explored_by_x.get(cx + rx, ()))
+
+        # A FREE cell can be newly PRUNED during the current decision, before
+        # ExploreEdge commits the current five-cell observation into its
+        # previous-footprint set. Include only those at-most-five new cells.
+        raw = self._raw_observation(observation)
+        latest = getattr(raw, "latest_observation", None)
+        latest_cells = getattr(latest, "cells", None)
+        if latest_cells is None:
+            # Preserve compatibility for test/external observations without a
+            # LocalObservation payload; this path is not used by Simulator.
+            extras = (
+                position for position in self._pruned_cells
+                if position not in self._previous_known_region
+                and raw.known_state(position) is CellState.FREE
+            )
+        else:
+            extras = (
+                cell.position for cell in latest_cells
+                if cell.state is CellState.FREE
+                and cell.position in self._pruned_cells
+                and cell.position not in self._previous_known_region
+            )
+        for px, py in extras:
+            dx, dy = px - cx, py - cy
+            forward_distance = dx * fx + dy * fy
+            lateral_distance = dx * lx + dy * ly
+            if lateral_distance == 0 and forward_distance >= 1:
+                front_count += 1
+            elif lateral_distance == 1:
+                left_count += 1
+            elif lateral_distance == -1:
+                right_count += 1
+
+        return {"front": front_count, "left": left_count, "right": right_count}
+
+    def _current_row_states(
+        self, observation: AgentObservation, current: Position
+    ) -> dict[str, int] | None:
+        """Lazily scan once when a local exploration decision needs priorities.
+
+        Shortest-path backtracking and evacuation return before any of the
+        local exploration hooks call this method. Consequently Away performs
+        no row detection while traversing a reserved BFS route. If the current
+        position is the route target, the parent finishes the route and then
+        reaches a local hook in the same decision, so the scan happens there.
+        """
+        if not self._away_detection_enabled or self._edge_active:
+            return None
+        if (
+            self._away_scan_active
+            and self._away_scan_position == current
+            and self._away_scan_heading is self._heading
+            and self._away_scan_step == observation.step
+        ):
+            return self._away_row_states
+
+        self._away_row_states = self._detect_rows(observation, current)
+        self._away_last_row_states = dict(self._away_row_states)
+        self._away_scan_position = current
+        self._away_scan_heading = self._heading
+        self._away_scan_step = observation.step
+        self._away_scan_active = True
+        self._away_detection_steps += 1
+        return self._away_row_states
+
+    def select_action(self, observation: AgentObservation) -> Action:
+        """Scan once per exploration decision, then run ExploreEdge unchanged."""
+        # Keep ExploreEdge's decision-to-decision snapshot semantics. The
+        # current observation is stored only after the action has been chosen,
+        # so newly visible cells do not immediately count as old explored area.
+        self._physical_observation = observation
+
+        if self._edge_active:
+            self._away_detection_enabled = False
+            self._away_scan_active = False
+            self._away_row_states = None
+            self._away_last_row_states = None
+        else:
+            self._away_detection_enabled = True
+            # Do not scan here. The inherited policy may choose a reserved BFS
+            # backtrack/evacuation action before it reaches local exploration.
+            # _current_row_states performs the scan lazily only when needed.
+            self._away_scan_active = False
+            self._away_row_states = None
+            self._away_scan_position = None
+            self._away_scan_heading = None
+            self._away_scan_step = observation.step
+
+        try:
+            # Call Edge directly because its select_action is the next method
+            # after ExploreEdge's snapshot wrapper in the MRO. The snapshot
+            # wrapper above is reproduced here so detection runs before the
+            # inherited decision without changing any parent algorithm code.
+            return Edge.select_action(self, observation)
+        finally:
+            if not self._known_region_initialized:
+                self._commit_previous_known_region(observation)
+                # The first snapshot may contain arbitrary historical cells;
+                # build the index once after preserving the old semantics.
+                self._explored_index_source_id = -1
+                self._ensure_explored_line_index()
+            else:
+                latest = getattr(observation, "latest_observation", None)
+                cells = getattr(latest, "cells", None)
+                if cells is None:
+                    self._commit_previous_known_region(observation)
+                    self._explored_index_source_id = -1
+                    self._ensure_explored_line_index()
+                else:
+                    self._index_new_previous_known_cells(cells)
+                    self._known_region_initialized = True
+            self._away_scan_active = False
+            if self._edge_active:
+                # The action above may have activated the fallback. All later
+                # perimeter-cruise decisions bypass Away detection entirely.
+                self._away_detection_enabled = False
+                self._away_row_states = None
+                self._away_last_row_states = None
+
+    def _has_legal_lower_count_side_candidate(
+        self,
+        observation: AgentObservation,
+        current: Position,
+        side: str,
+        row_states: dict[str, int],
+        reference_count: int,
+    ) -> bool:
+        """Whether a legal side candidate has fewer explored cells than reference."""
+        if row_states[side] >= reference_count:
+            return False
+        action = turn_action(self._heading, side)
+        dx, dy = ACTION_DELTAS[action]
+        target = (current[0] + dx, current[1] + dy)
+        return (
+            observation.known_state(target) is CellState.FREE
+            and target not in self._discovered
+            and not observation.has_visited(target)
+        )
+
+    def _allow_initial_straight(
+        self,
+        observation: AgentObservation,
+        current: Position,
+        forward_target: Position,
+    ) -> bool:
+        """Yield initial straight approach to a legal side lane with fewer old cells."""
+        rows = self._current_row_states(observation, current)
+        if rows is not None:
+            for side in ("left", "right"):
+                if self._has_legal_lower_count_side_candidate(
+                    observation, current, side, rows, rows["front"]
+                ):
+                    self._away_initial_straight_overrides += 1
+                    return False
+        return super()._allow_initial_straight(
+            observation, current, forward_target
+        )
 
     def _allow_initial_alignment(
-        self, observation, current, alignment_target
+        self,
+        observation: AgentObservation,
+        current: Position,
+        alignment_target: Position,
     ) -> bool:
-        # Let the Away frontier hook make the same front-wall decision as it
-        # does later in exploration. The inherited edge phase is untouched.
-        if not self._edge_active:
-            return False
+        """Yield default wall alignment if the other legal lane has fewer old cells.
+        """
+        rows = self._current_row_states(observation, current)
+        if rows is not None:
+            left_action = turn_action(self._heading, "left")
+            right_action = turn_action(self._heading, "right")
+            alignment_action = next(
+                (
+                    action for action in (left_action, right_action)
+                    if (
+                        current[0] + ACTION_DELTAS[action][0],
+                        current[1] + ACTION_DELTAS[action][1],
+                    ) == alignment_target
+                ),
+                None,
+            )
+            if alignment_action is left_action:
+                preferred_side, other_side = "left", "right"
+            elif alignment_action is right_action:
+                preferred_side, other_side = "right", "left"
+            else:
+                preferred_side = other_side = ""
+
+            if (
+                preferred_side
+                and self._has_legal_lower_count_side_candidate(
+                    observation, current, other_side, rows, rows[preferred_side]
+                )
+            ):
+                self._away_initial_alignment_overrides += 1
+                return False
+
         return super()._allow_initial_alignment(
             observation, current, alignment_target
         )
-
-    def _front_wall_normal(
-        self, observation: AgentObservation, current: Position
-    ) -> Action | None:
-        """Return the forward wall normal; side/rear/diagonal walls do not count."""
-        raw = self._raw_observation(observation)
-        dx, dy = ACTION_DELTAS[self._heading]
-        forward = (current[0] + dx, current[1] + dy)
-        if raw.known_state(forward) is CellState.OBSTACLE:
-            return self._heading
-        return None
-
-    def _half_plane_counts(
-        self,
-        observation: AgentObservation,
-        current: Position,
-        normal: Action,
-    ) -> tuple[int, int]:
-        """Count unique known-FREE cells on either side of the normal line.
-
-        Cells on the dividing line are excluded. Only the agent's private,
-        currently observed FREE map is consulted; UNKNOWN and obstacle cells
-        never contribute.
-        """
-        tangent = turn_action(normal, "left")
-        tx, ty = ACTION_DELTAS[tangent]
-        left = right = 0
-        free = {
-            cell.position
-            for cell in observation.known_cells
-            if cell.state is CellState.FREE
-        }
-        for x, y in free:
-            side = (x - current[0]) * tx + (y - current[1]) * ty
-            if side > 0:
-                left += 1
-            elif side < 0:
-                right += 1
-        return left, right
-
-    def _choose_at_front_wall(
-        self,
-        observation: AgentObservation,
-        current: Position,
-        candidates: list[tuple[Action, Position]],
-        normal: Action,
-    ) -> tuple[Action, Position]:
-        """Choose a legal tangent, falling back to the other side if blocked."""
-        left_action = turn_action(normal, "left")
-        right_action = turn_action(normal, "right")
-        tangents = {
-            action: (action, position)
-            for action, position in candidates
-            if action in (left_action, right_action)
-        }
-
-        if not tangents:
-            # No legal side turn. Preserve the parent's candidate/backtrack
-            # behavior (e.g. an available backward branch or CutDFS BFS route).
-            self._away_no_tangent_fallbacks += 1
-            return candidates[0]
-
-        if len(tangents) == 1:
-            # The preferred route is blocked/unavailable: take the only legal
-            # side instead of trying to enter an ineligible cell.
-            self._away_forced_turns += 1
-            return next(iter(tangents.values()))
-
-        raw = self._raw_observation(observation)
-        left_count, right_count = self._half_plane_counts(raw, current, normal)
-        self._away_checks += 1
-        self._away_last_counts = (left_count, right_count)
-
-        if left_count < right_count:
-            preferred = left_action
-        elif right_count < left_count:
-            preferred = right_action
-        else:
-            self._away_ties += 1
-            # Preserve ExploreEdge/Edge's exact configured default turn
-            # semantics on ties (including its front-wall hand alignment).
-            return super()._choose_frontier_candidate(
-                observation, current, candidates
-            )
-
-        if preferred in tangents:
-            return tangents[preferred]
-
-        # Defensive fallback: the less-explored/default side is not a legal
-        # frontier candidate, so use the other legal tangent.
-        alternate = right_action if preferred is left_action else left_action
-        self._away_blocked_preference_fallbacks += 1
-        if alternate in tangents:
-            return tangents[alternate]
-        return candidates[0]
-
-    def _choose_nonwall_candidate(
-        self,
-        observation: AgentObservation,
-        current: Position,
-        candidates: list[tuple[Action, Position]],
-    ) -> tuple[Action, Position]:
-        """Keep ExploreEdge's explored-footprint rule without physical-wall latching.
-
-        Physical side walls do not suppress straight travel. The inherited
-        explored-area boundary behavior remains a separate ExploreEdge rule.
-        """
-        raw = self._raw_observation(observation)
-        explored = self._explored_region(observation)
-        forward_meets_area = self._forward_meets_explored_region(
-            observation, current
-        )
-        current_hand_side_contact = self._current_hand_side_touches_explored_region(
-            observation, current
-        )
-
-        if forward_meets_area:
-            self._explored_boundary_following = True
-        elif self._explored_boundary_following and not current_hand_side_contact:
-            self._explored_boundary_following = False
-
-        if self._explored_boundary_following and (
-            forward_meets_area or current_hand_side_contact
-        ):
-            boundary_candidates = [
-                item
-                for item in candidates
-                if item[1] not in explored
-                and self._hand_side_touches_explored_region(
-                    observation, item[0], item[1]
-                )
-            ]
-            if boundary_candidates:
-                self._explored_boundary_moves += 1
-                return boundary_candidates[0]
-            self._explored_boundary_following = False
-
-        dx, dy = ACTION_DELTAS[self._heading]
-        forward = (current[0] + dx, current[1] + dy)
-        if (
-            raw.known_state(forward) is CellState.FREE
-            and not self._is_explored_cell(observation, forward)
-        ):
-            straight = next(
-                (item for item in candidates if item[0] is self._heading), None
-            )
-            if straight is not None:
-                self._open_space_straight_moves += 1
-                self._explored_boundary_following = False
-                return straight
-
-        # Candidates are already ordered L-F-R-B / R-F-L-B by the inherited
-        # DFS machinery. This fallback also preserves dead-end/BFS backtracking.
-        return candidates[0]
 
     def _choose_frontier_candidate(
         self,
@@ -207,71 +331,81 @@ class Away(ExploreEdge):
         if not candidates:
             raise ValueError("Away requires at least one local candidate")
 
-        if self._edge_active:
+        rows = self._current_row_states(observation, current)
+        if rows is None:
             return super()._choose_frontier_candidate(
                 observation, current, candidates
             )
 
-        normal = self._front_wall_normal(observation, current)
-        if normal is not None:
-            # A physical front wall supersedes explored-footprint following.
-            self._explored_boundary_following = False
-            return self._choose_at_front_wall(
-                observation, current, candidates, normal
-            )
+        left_action = turn_action(self._heading, "left")
+        right_action = turn_action(self._heading, "right")
+        row_for_action = {
+            self._heading: "front",
+            left_action: "left",
+            right_action: "right",
+        }
+        scored_candidates = [
+            item for item in candidates
+            if item[0] in row_for_action
+        ]
 
-        # No forward obstacle: do not react to side/rear/diagonal walls.
-        # Continue straight whenever that is a legal new frontier; otherwise
-        # retain ExploreEdge's explored-area boundary and inherited fallback.
-        return self._choose_nonwall_candidate(
+        # Backward candidates are deliberately not assigned a row score. They
+        # remain the final fallback when no legal F/L/R candidate exists.
+        # Among legal F/L/R candidates, the row with the fewest previously
+        # explored FREE cells has the highest priority. Keep only candidates
+        # tied for the minimum count; ExploreEdge resolves that tie using its
+        # original wall-contact, explored-boundary, straight, and handedness
+        # rules. If all scored rows tie, pass the complete original candidate
+        # list through unchanged.
+        if scored_candidates:
+            minimum_count = min(
+                rows[row_for_action[action]] for action, _ in scored_candidates
+            )
+            best_candidates = [
+                item for item in scored_candidates
+                if rows[row_for_action[item[0]]] == minimum_count
+            ]
+            if len(best_candidates) < len(scored_candidates):
+                self._away_priority_overrides += 1
+                candidates = best_candidates
+
+        return super()._choose_frontier_candidate(
             observation, current, candidates
         )
 
-    def _select_backtrack_action(self, observation, current):
-        # A dead end releases any explored-footprint boundary latch and uses
-        # the original CutDFS shortest known-FREE return route. It may transit
-        # through visited/pruned FREE cells without treating them as branches.
-        self._explored_boundary_following = False
-        return super()._select_backtrack_action(observation, current)
-
-    def get_config(self):
+    def get_config(self) -> dict[str, object]:
         config = super().get_config()
         config.update(
             algorithm=self.name,
             version=self.VERSION,
-            away_rule=(
-                "compare_known_free_half_planes_only_when_forward_cell_is_obstacle;"
-                "otherwise_continue_straight_when_forward_frontier_is_legal"
+            row_detection=(
+                "every_local_exploration_decision; front_ray_at_lateral_offset_0_and_forward_distance_ge_1; "
+                "complete_left_and_right_parallel_rows_at_lateral_offsets_plus_minus_1; "
+                "side_rows_include_cells_ahead_of_and_behind_current_position; "
+                "lazy_only_when_local_exploration_hook_is_reached; skip_reserved_bfs_routes"
             ),
-            open_space_rule=(
-                "continue_heading_when_forward_frontier_is_known_free_even_if_side_walls_exist;"
-                "front_obstacle_uses_away_half_plane_choice;"
-                "side_rear_and_diagonal_walls_do_not_trigger_away_judgment"
+            explored_cell_definition=(
+                "ExploreEdge_previous_known_free_footprint_plus_known_free_pruned_cells"
             ),
-            local_tie_break_order=(
-                "front_physical_wall_away_half_plane_choice;"
-                "otherwise_explored_area_boundary_when_active;"
-                "otherwise_straight_when_forward_frontier_is_legal;"
-                "otherwise_inherited_candidate_order_and_cut_dfs_backtracking"
+            row_priority=(
+                "fewer_explored_free_cells_outranks_more; "
+                "minimum_count_candidates_only; equal_minimum_counts_delegate_to_ExploreEdge"
             ),
-            local_exploration_policy=(
-                "front_wall_half_plane_choice_else_explore_edge_area_boundary_else_straight_else_inherited_dfs"
+            initial_approach_rule=(
+                "yield_straight_or_default_wall_alignment_only_when_a_legal_side_lane_has_fewer_explored_free_cells"
             ),
-            away_count_scope="all_private_observed_free_cells_exclude_dividing_line",
-            away_tie_rule="configured_default_handedness",
-            away_blocked_turn_rule=(
-                "use_the_only_legal_tangent_when_preferred_tangent_is_unavailable;"
-                "if_no_legal_tangent_keep_parent_candidate_or_backtracking_behavior"
+            backtracking="inherited_cut_dfs_shortest_known_map_backtracking",
+            dead_end_and_corner_policy=(
+                "use_only_known_free_legal_candidates; choose alternate legal side when preferred side is blocked; "
+                "inherit_cut_dfs_bfs_backtracking_when_no_new_local_branch_exists"
             ),
-            wall_following="disabled_physical_wall_following",
-            away_wall_following="disabled_no_local_wall_hand_latch",
-            away_navigation="inherited_cut_dfs_bfs_backtracking_and_evacuation",
-            away_fallback="inherited_edge_perimeter_cruise_without_half_plane_checks",
-            away_checks=self._away_checks,
-            away_ties=self._away_ties,
-            away_last_counts=self._away_last_counts,
-            away_forced_turns=self._away_forced_turns,
-            away_blocked_preference_fallbacks=self._away_blocked_preference_fallbacks,
-            away_no_tangent_fallbacks=self._away_no_tangent_fallbacks,
+            fallback_detection="disabled_after_edge_fallback_activation",
+            fallback_navigation="inherited_edge_outer_perimeter_cruise_unchanged",
+            bfs_navigation_detection="disabled_during_active_stack_or_frontier_routes_and_evacuation; resumed_at_target_branchpoint",
+            away_detection_steps=self._away_detection_steps,
+            away_priority_overrides=self._away_priority_overrides,
+            away_initial_straight_overrides=self._away_initial_straight_overrides,
+            away_initial_alignment_overrides=self._away_initial_alignment_overrides,
+            away_last_row_states=self._away_last_row_states,
         )
         return config

@@ -33,12 +33,8 @@ class ShortestBacktrackingDFS(DepthFirstExplorationPolicy):
     name = "short_dfs"
     VERSION = "1.0"
 
-    def __init__(
-        self,
-        handedness: str = "left",
-        initial_heading: Action | str = Action.UP,
-    ) -> None:
-        super().__init__(handedness=handedness, initial_heading=initial_heading)
+    def __init__(self, handedness: str = "left") -> None:
+        super().__init__(handedness=handedness)
 
     def reset(self, seed: int | None = None) -> None:
         super().reset(seed=seed)
@@ -118,12 +114,13 @@ class ShortestBacktrackingDFS(DepthFirstExplorationPolicy):
             self._clear_route()
             return
 
-        if kind == "stack" and target in self._stack:
-            self._stack = self._stack[: self._stack.index(target) + 1]
+        target_index = self._stack_position_index(target) if target is not None else None
+        if kind == "stack" and target_index is not None:
+            self._truncate_stack(target_index)
         else:
             # The DFS stack is exhausted before the global-frontier fallback.
             # Begin a new DFS tree segment at the selected frontier.
-            self._stack = [target]
+            self._set_stack([target])
             self._parent[target] = None
             self._discovered.add(target)
             self._approach_seen.add(target)

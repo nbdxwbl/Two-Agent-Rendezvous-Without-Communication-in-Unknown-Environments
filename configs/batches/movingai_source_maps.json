@@ -1,0 +1,402 @@
+{
+  "base_config": "configs/experiments/default_experiment.json",
+  "summary_root_dir": "results/batch_summaries",
+  "maps": [
+    {
+      "map": {
+        "source": "movingai",
+        "category": "maze",
+        "map_name": "maze512-1-1.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "maze",
+        "map_name": "maze512-1-2.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "maze",
+        "map_name": "maze512-1-3.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "maze",
+        "map_name": "maze512-16-1.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "maze",
+        "map_name": "maze512-16-2.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "maze",
+        "map_name": "maze512-16-3.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "maze",
+        "map_name": "maze512-2-1.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "maze",
+        "map_name": "maze512-2-2.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "maze",
+        "map_name": "maze512-2-3.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "maze",
+        "map_name": "maze512-32-1.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "maze",
+        "map_name": "maze512-32-2.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "maze",
+        "map_name": "maze512-32-3.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "maze",
+        "map_name": "maze512-4-1.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "maze",
+        "map_name": "maze512-4-2.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "maze",
+        "map_name": "maze512-4-3.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "maze",
+        "map_name": "maze512-8-1.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "maze",
+        "map_name": "maze512-8-2.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "maze",
+        "map_name": "maze512-8-3.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "random",
+        "map_name": "random512-10-1.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "random",
+        "map_name": "random512-10-2.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "random",
+        "map_name": "random512-10-3.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "random",
+        "map_name": "random512-15-1.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "random",
+        "map_name": "random512-15-2.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "random",
+        "map_name": "random512-15-3.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "random",
+        "map_name": "random512-20-1.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "random",
+        "map_name": "random512-20-2.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "random",
+        "map_name": "random512-20-3.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "random",
+        "map_name": "random512-25-1.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "random",
+        "map_name": "random512-25-2.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "random",
+        "map_name": "random512-25-3.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "random",
+        "map_name": "random512-30-1.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "random",
+        "map_name": "random512-30-2.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "random",
+        "map_name": "random512-30-3.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "random",
+        "map_name": "random512-35-1.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "random",
+        "map_name": "random512-35-2.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "random",
+        "map_name": "random512-35-3.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "random",
+        "map_name": "random512-40-1.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "random",
+        "map_name": "random512-40-2.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "random",
+        "map_name": "random512-40-3.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "rooms",
+        "map_name": "16room_001.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "rooms",
+        "map_name": "16room_002.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "rooms",
+        "map_name": "16room_003.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "rooms",
+        "map_name": "32room_001.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "rooms",
+        "map_name": "32room_002.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "rooms",
+        "map_name": "32room_003.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "rooms",
+        "map_name": "64room_001.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "rooms",
+        "map_name": "64room_002.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "rooms",
+        "map_name": "64room_003.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "rooms",
+        "map_name": "8room_001.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "rooms",
+        "map_name": "8room_002.map"
+      }
+    },
+    {
+      "map": {
+        "source": "movingai",
+        "category": "rooms",
+        "map_name": "8room_003.map"
+      }
+    }
+  ],
+  "algorithm_pairs": [
+    {
+      "agent_a": {
+        "name": "explore_edge",
+        "handedness": "right"
+      },
+      "agent_b": {
+        "name": "explore_edge",
+        "handedness": "left"
+      }
+    }
+  ],
+  "seeds": [
+    {
+      "start_seed": 2026,
+      "algorithm_seed": 2026
+    }
+  ],
+  "overrides": {
+    "scenario": {
+      "require_distinct_starts": true,
+      "require_same_component": true,
+      "connectivity": 4,
+      "agent_a_start": null,
+      "agent_b_start": null
+    },
+    "simulation": {
+      "max_steps": "2n"
+    },
+    "visualization": {
+      "mode": "headless"
+    },
+    "recording": {
+      "flush_every_steps": 256
+    },
+    "output": {
+      "root_dir": "results/experiments"
+    }
+  }
+}

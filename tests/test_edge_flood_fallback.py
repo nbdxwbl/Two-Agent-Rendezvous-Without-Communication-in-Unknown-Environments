@@ -5,6 +5,8 @@ import random
 import unittest
 from unittest.mock import patch
 
+from tests.heading_helpers import with_heading
+
 from algorithms.cut_dfs import CutDFS
 from algorithms.edge import Edge
 from algorithms.explore_edge import ExploreEdge
@@ -83,8 +85,8 @@ class ExteriorFallbackTests(unittest.TestCase):
         for cls in (Edge,ExploreEdge):
             for heading in ('up','right','down','left'):
                 with patch.object(CutDFS,'select_action',return_value=Action.WAIT):
-                    policies=[cls(handedness='left',initial_heading=heading),
-                              cls(handedness='right',initial_heading=heading)]
+                    policies=[with_heading(cls(handedness='left'), heading),
+                              with_heading(cls(handedness='right'), heading)]
                     positions=[(2,2),(6,6)]
                     for policy in policies:
                         policy._pruned_cells=set(free) # FREE pruning labels must not block transit

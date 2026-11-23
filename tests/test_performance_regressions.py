@@ -5,10 +5,12 @@ import random
 
 from algorithms.cut_dfs import CutDFS
 from algorithms.explore_edge import ExploreEdge
+from algorithms.dfs import DepthFirstExplorationPolicy
 from maps.map_generator import generate_empty_map
 from simulation.agent import Agent
 from simulation.environment import Environment
 from simulation.records import CellState, ObservationCell
+from simulation.simulator import Simulator
 
 
 def test_observation_cache_keeps_old_snapshot_private_and_map_defensive():
@@ -73,3 +75,49 @@ def test_explored_membership_matches_original_region():
     expected=policy._explored_region(obs)
     for x in range(-1,6):
         assert policy._is_explored_cell(obs,(x,0)) == ((x,0) in expected)
+
+
+def test_pruning_flood_fill_skips_visited_only_changes_but_keeps_logical_checks():
+    policy = CutDFS()
+    calls = []
+    policy._enclosed_components = lambda obs: calls.append(obs) or []
+    observation = SimpleNamespace(
+        known_map_version=7,
+        visited_cell_count=1,
+        position=(0, 0),
+    )
+    assert policy._update_pruning(observation) is False
+    observation.visited_cell_count = 2
+    assert policy._update_pruning(observation) is False
+    assert len(calls) == 1
+    assert policy._prune_checks == 2
+    assert policy._prune_full_scans == 1
+
+
+def test_summary_only_simulation_matches_recorded_simulation():
+    grid = generate_empty_map(8, 8)
+    recorded = Simulator(
+        grid, (1, 1), (6, 6),
+        DepthFirstExplorationPolicy("left"),
+        DepthFirstExplorationPolicy("right"),
+        max_steps=200, algorithm_seed=2026, retain_history=True,
+    )
+    summary_only = Simulator(
+        grid, (1, 1), (6, 6),
+        DepthFirstExplorationPolicy("left"),
+        DepthFirstExplorationPolicy("right"),
+        max_steps=200, algorithm_seed=2026, retain_history=False,
+    )
+    full_summary = recorded.run()
+    light_summary = summary_only.run()
+
+    for field in (
+        "status", "success", "steps", "max_steps", "initial_distance",
+        "final_distance", "map_width", "map_height", "map_free_cells",
+        "agent_a", "agent_b",
+    ):
+        assert getattr(full_summary, field) == getattr(light_summary, field)
+    assert recorded.agent_a.position == summary_only.agent_a.position
+    assert recorded.agent_b.position == summary_only.agent_b.position
+    assert recorded.step_records
+    assert summary_only.step_records == []
