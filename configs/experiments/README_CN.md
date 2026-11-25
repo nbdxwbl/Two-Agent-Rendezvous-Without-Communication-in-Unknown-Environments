@@ -19,3 +19,5 @@ python -m examples.run_experiment --config configs/experiments/<配置文件>.js
 `greedy_L_vs_wait.json`、`info_L_vs_wait.json`、`lat_L_vs_wait.json` 分别用于 Waiting for Mom 中 Greedy、Info、Lat 搜索者对固定等待者的单次实验。三种策略的相同地图/起点种子批量对照见 `configs/batches/waiting_for_mom_frontier_comparison.json`。
 
 `movingai_source_map_example.json` 是原始 MovingAI 512×512 地图的单次实验模板，示例使用 `maze512-1-1.map`。将其中 `map.category` 和 `map.map_name` 改为 `maze`、`random` 或 `rooms` 目录下的其他原始地图文件名，即可复用相同实验参数。完整 51 张原始地图批次见 `configs/batches/movingai_source_maps.json`。
+
+双 FBE-BT 示例为 `fbe_bt_dual.json`。

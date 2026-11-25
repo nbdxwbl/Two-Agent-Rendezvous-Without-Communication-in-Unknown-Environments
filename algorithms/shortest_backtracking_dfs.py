@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections import deque
+
 from maps.base_map import Position
 from simulation.records import Action, AgentObservation, CellState
 from algorithms.dfs import DepthFirstExplorationPolicy
@@ -9,7 +11,8 @@ from algorithms.directional_search import (
     ACTION_DELTAS,
     action_between,
     is_known_frontier,
-    known_map_bfs_tree,
+    known_map_shortest_path,
+    relative_action_order,
     reconstruct_known_map_path,
 )
 
@@ -38,9 +41,11 @@ class ShortestBacktrackingDFS(DepthFirstExplorationPolicy):
 
     def reset(self, seed: int | None = None) -> None:
         super().reset(seed=seed)
+        self._track_branches = False
+        self._possible_branches = []
         self._route_target: Position | None = None
         self._route_kind: str | None = None
-        self._route_path: list[Position] | None = None
+        self._route_path: list[Position] | deque[Position] | None = None
         self._route_map_version = -1
         self._stack_backtrack_events = 0
         self._stack_backtrack_moves = 0
@@ -145,15 +150,16 @@ class ShortestBacktrackingDFS(DepthFirstExplorationPolicy):
 
         path = self._route_path
         if path and len(path) > 1 and path[1] == current:
-            path = path[1:]
+            if not isinstance(path, deque):
+                path = deque(path)
+            path.popleft()
         elif not path or path[0] != current:
             path = None
 
         if path is None or self._route_map_version != observation.known_map_version:
-            parent, _, _ = known_map_bfs_tree(
-                observation, current, self._heading, self.handedness
+            path = known_map_shortest_path(
+                observation, current, target, self._heading, self.handedness
             )
-            path = reconstruct_known_map_path(parent, target)
             self._route_map_version = observation.known_map_version
             self._path_replans += 1
 
@@ -171,6 +177,8 @@ class ShortestBacktrackingDFS(DepthFirstExplorationPolicy):
         return action
 
     def select_action(self, observation: AgentObservation) -> Action:
+        self._track_branches = (type(self) is ShortestBacktrackingDFS
+                                and getattr(observation, "_static_terrain", False))
         if self._complete:
             return Action.WAIT
         if self._route_target is not None:
@@ -179,48 +187,84 @@ class ShortestBacktrackingDFS(DepthFirstExplorationPolicy):
                 return route_action
         return super().select_action(observation)
 
+    def _append_stack(self, position):
+        super()._append_stack(position)
+        if self._track_branches:
+            self._possible_branches.append(position)
+
+    def _set_stack(self, positions):
+        super()._set_stack(positions)
+        if self._track_branches:
+            self._possible_branches = list(positions)
+
+    def _truncate_stack(self, last_index):
+        if self._track_branches:
+            while (self._possible_branches
+                   and self._stack_index[self._possible_branches[-1]] > last_index):
+                self._possible_branches.pop()
+        super()._truncate_stack(last_index)
+
+    def _has_stack_candidate(self, observation):
+        # Each visited ancestor already observed all four neighbours. Once
+        # exhausted it cannot regain a branch in a static verification run.
+        while self._possible_branches:
+            node = self._possible_branches[-1]
+            if self._has_pending_known_branch(observation, node):
+                return True
+            self._possible_branches.pop()
+        return False
+
     def _select_backtrack_action(
         self, observation: AgentObservation, current: Position
     ) -> Action | None:
-        parent, distance, visit_order = known_map_bfs_tree(
-            observation, current, self._heading, self.handedness
+        has_ancestor = self._track_branches and self._has_stack_candidate(observation)
+        return self._search_backtrack_layers(
+            observation, current,
+            lambda node: observation.known_state(node) is CellState.FREE,
+            lambda node: self._has_pending_known_branch(observation, node),
+            lambda node: is_known_frontier(observation, node),
+            possible_ancestors=not self._track_branches or has_ancestor,
+            need_frontier=not has_ancestor,
         )
 
-        # Layer 1: choose the closest reachable ancestor with a pending branch.
-        stack_candidates: list[tuple[int, int, Position, int]] = []
-        for index, node in enumerate(self._stack[:-1]):
-            if node not in distance or not self._has_pending_known_branch(
-                observation, node
-            ):
-                continue
-            stack_distance = len(self._stack) - 1 - index
-            stack_candidates.append((distance[node], -index, node, stack_distance))
-
-        if stack_candidates:
-            _, negative_index, target, stack_distance = min(
-                stack_candidates
-            )
-            stack_index = -negative_index
-            path = reconstruct_known_map_path(parent, target)
-            if path is not None and len(path) > 1:
-                self._estimated_saved_moves += max(
-                    0, stack_distance - (len(path) - 1)
-                )
-                self._start_route(
-                    target, "stack", path, observation
-                )
+    def _search_backtrack_layers(self, observation, current, is_free, has_branch,
+                                 is_frontier, *, possible_ancestors=True, need_frontier=True):
+        """Compare stack depths only within the nearest eligible BFS layer."""
+        if not is_free(current):
+            return None
+        self._ensure_stack_index()
+        stack_index = self._stack_index
+        last_index = len(self._stack) - 1
+        deltas = tuple(ACTION_DELTAS[action] for action in
+                       relative_action_order(self._heading, self.handedness))
+        queue = deque([current])
+        parent = {current: None}
+        first_frontier = None
+        while queue:
+            best_index = -1
+            for _ in range(len(queue)):
+                node = queue.popleft()
+                index = stack_index.get(node, -1)
+                if best_index < index < last_index and has_branch(node):
+                    best_index = index
+                if need_frontier and first_frontier is None and node != current and is_frontier(node):
+                    first_frontier = node
+                x, y = node
+                for dx, dy in deltas:
+                    neighbor = (x + dx, y + dy)
+                    if neighbor not in parent and is_free(neighbor):
+                        parent[neighbor] = node
+                        queue.append(neighbor)
+            if best_index >= 0:
+                target = self._stack[best_index]
+                path = reconstruct_known_map_path(parent, target)
+                self._estimated_saved_moves += max(0, last_index - best_index - (len(path) - 1))
+                self._start_route(target, "stack", path, observation)
                 return self._advance_route(observation)
-
-        # Layer 2: the DFS stack has no pending known branch. Move to the
-        # nearest reachable global frontier and continue exploration there.
-        for target in visit_order:
-            if target == current or not is_known_frontier(observation, target):
-                continue
-            path = reconstruct_known_map_path(parent, target)
-            if path is None or len(path) < 2:
-                continue
-            self._start_route(target, "frontier", path, observation=observation)
+            if first_frontier is not None and (last_index <= 0 or not possible_ancestors):
+                break
+        if first_frontier is not None:
+            path = reconstruct_known_map_path(parent, first_frontier)
+            self._start_route(first_frontier, "frontier", path, observation)
             return self._advance_route(observation)
-
-        # No pending DFS branch or reachable frontier remains in the private map.
         return None

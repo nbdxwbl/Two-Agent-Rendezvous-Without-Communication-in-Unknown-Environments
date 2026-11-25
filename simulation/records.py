@@ -55,7 +55,7 @@ class SimulationStatus(str, Enum):
         }
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class ObservationCell:
     position: Position
     state: CellState
@@ -75,7 +75,7 @@ class ObservationCell:
         return cls(tuple(data["position"]), state)
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class LocalObservation:
     """One five-cell cross-shaped observation; no other-agent data is included."""
 
@@ -218,7 +218,7 @@ class AgentObservation:
         )
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class ActionResult:
     agent_id: str
     action: Action
@@ -252,7 +252,7 @@ class ActionResult:
         )
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class StepRecord:
     """One atomic joint-action transition. Step zero records initialization."""
 
@@ -315,7 +315,7 @@ class StepRecord:
         )
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class SimulationSummary:
     status: SimulationStatus
     success: bool

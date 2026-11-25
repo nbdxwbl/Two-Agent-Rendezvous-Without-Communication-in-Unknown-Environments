@@ -1,0 +1,88 @@
+{
+  "batch_name": "batch_cut_dfs_R_vs_cut_dfs_L_60maps_ss2026_as2026_steps2n_60cases_20261122_132940_852228_57a278ac",
+  "batch_fingerprint": "57a278ac205d38395639466bfbacce8d0f5a5973a0dcde39448484c44dd820f8",
+  "batch_status": "completed",
+  "batch_started_at": "2026-11-22T13:29:40+00:00",
+  "batch_finished_at": "2026-11-22T13:45:11+00:00",
+  "batch_execution_error_count": 0,
+  "batch_simulation_success_count": 56,
+  "batch_simulation_failure_count": 4,
+  "batch_simulation_unknown_count": 0,
+  "batch_simulation_success_rate": 0.9333333333333333,
+  "total_elapsed_seconds": 930.4710216999993,
+  "map_registry_path": "C:\\Users\\21763\\Desktop\\毕业设计\\Graduation_Design_Code_Practice\\maps\\map_registry.json",
+  "active_map_count": 60,
+  "expanded_case_count": 60,
+  "completed_count": 60,
+  "success_count": 56,
+  "failure_count": 4,
+  "unknown_outcome_count": 0,
+  "execution_error_count": 0,
+  "success_rate": 0.9333333333333333,
+  "mean_success_steps": 18151.035714285714,
+  "median_success_steps": 15255.5,
+  "mean_completed_steps": 41844.833333333336,
+  "mean_simulation_elapsed_seconds": 14.808650948333222,
+  "category_summary": {
+    "maze": {
+      "case_count": 21,
+      "completed_count": 21,
+      "execution_error_count": 0,
+      "success_count": 19,
+      "failure_count": 2,
+      "success_rate": 0.9047619047619048,
+      "mean_success_steps": 21953.78947368421
+    },
+    "random": {
+      "case_count": 24,
+      "completed_count": 24,
+      "execution_error_count": 0,
+      "success_count": 22,
+      "failure_count": 2,
+      "success_rate": 0.9166666666666666,
+      "mean_success_steps": 23164.0
+    },
+    "rooms": {
+      "case_count": 15,
+      "completed_count": 15,
+      "execution_error_count": 0,
+      "success_count": 15,
+      "failure_count": 0,
+      "success_rate": 1.0,
+      "mean_success_steps": 5981.866666666667
+    }
+  },
+  "algorithm_pairs": [
+    {
+      "agent_a": {
+        "name": "cut_dfs",
+        "handedness": "right"
+      },
+      "agent_b": {
+        "name": "cut_dfs",
+        "handedness": "left"
+      }
+    }
+  ],
+  "seeds": [
+    {
+      "start_seed": 2026,
+      "algorithm_seed": 2026
+    }
+  ],
+  "max_steps": "2n",
+  "output_files": {
+    "per_map_csv": "batch_cut_dfs_R_vs_cut_dfs_L_60maps_ss2026_as2026_steps2n_60cases_20261122_132940_852228_57a278ac.csv",
+    "aggregate_json": "batch_cut_dfs_R_vs_cut_dfs_L_60maps_ss2026_as2026_steps2n_60cases_20261122_132940_852228_57a278ac_summary.json"
+  },
+  "failed_cases": [],
+  "storage_policy": {
+    "step_records_saved": false,
+    "trajectory_files_saved": false,
+    "per_run_directories_created": false,
+    "scenario_files_saved": false,
+    "map_snapshots_saved": false,
+    "config_snapshots_saved": false,
+    "only_final_csv_and_json_written": true
+  }
+}

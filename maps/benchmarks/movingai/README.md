@@ -1,23 +1,23 @@
 # MovingAI benchmark maps
 
-This directory contains the MovingAI source-map subset currently retained by the project, nine curated derived research maps, and three inactive reference copies. It is not the complete upstream MovingAI dataset.
+This directory contains the complete 170-map original MovingAI source set, nine curated derived research maps, and three inactive reference copies. 
 
 ## Included map families
 
 | Family | Original 512x512 maps | Retained filename pattern | Derived small maps |
 |---|---:|---|---:|
-| `maze/` | 18 | `maze512-{1,2,4,8,16,32}-{1..3}.map` | 3 |
-| `random/` | 21 | `random512-{10,15,20,25,30,35,40}-{1..3}.map` | 3 |
-| `rooms/` | 12 | `{8,16,32,64}room_{001..003}.map` | 3 |
-| **Total** | **51** | | **9** |
+| `maze/` | 60 | `maze512-{1,2,4,8,16,32}-{0..9}.map` | 3 |
+| `random/` | 70 | `random512-{10,15,20,25,30,35,40}-{0..9}.map` | 3 |
+| `rooms/` | 40 | `{8,16,32,64}room_{000..009}.map` | 3 |
+| **Total** | **170** | | **9** |
 
-The 51 original maps are stored unchanged at 512x512. The nine additional files (`maze_corridor1_32`, `maze_corridor2_48`, `maze_corridor4_64`, `random_low_32`, `random_medium_48`, `random_high_64`, `rooms_8_32`, `rooms_16_48`, and `rooms_32_64`) are deterministic research crops derived from MovingAI source maps; they are not official MovingAI small maps.
+The 170 original maps are stored unchanged at 512x512. The nine additional files (`maze_corridor1_32`, `maze_corridor2_48`, `maze_corridor4_64`, `random_low_32`, `random_medium_48`, `random_high_64`, `rooms_8_32`, `rooms_16_48`, and `rooms_32_64`) are deterministic research crops derived from MovingAI source maps; they are not official MovingAI small maps.
 
-`source_archive/` retains three 512x512 reference copies (`maze512-1-0`, `random512-25-0`, and `32room_000`). They are inactive, excluded from experiment selection, and not included in the 51-map source subset.
+`source_archive/` retains three 512x512 reference copies (`maze512-1-0`, `random512-25-0`, and `32room_000`). They are inactive duplicate reference copies; the original files in the main family folders are included in the 170-map source set.
 
 ## Format and connectivity
 
-All 51 retained original source maps were checked with the project's MovingAI loader. They are 512x512, use the supported MovingAI symbols, and each has one 4-connected free-space component under the project's binary-grid interpretation.
+All 170 original source maps were checked with the project's MovingAI loader. They are 512x512, use the supported MovingAI symbols, and each has one 4-connected free-space component under the project's binary-grid interpretation.
 
 The default symbol mapping is:
 
@@ -47,7 +47,7 @@ Ready-to-run examples:
 
 - Single run: `configs/experiments/movingai_source_map_example.json` (uses `maze512-1-1.map`).
 - Retained original-source batch: `configs/batches/movingai_source_maps.json` (51 maps x one algorithm pair x one seed = 51 runs; `max_steps` is `2n`).
-- Active-map verification: `configs/batches/all_maps_verification.json` selects all 60 active registry maps (51 originals plus nine derived maps), excluding the three archived references. Its current `god/god` pair is a full-information oracle, not a no-communication policy.
+- Active-map verification: `configs/batches/all_maps_verification.json` selects all 179 active registry maps (170 originals plus nine derived maps), excluding the three archived references. Its current `god/god` pair is a full-information oracle, not a no-communication policy.
 - `configs/batches/example_batch.json` remains the nine-derived-map quick batch.
 
 The 512x512 batch can be lengthy because each original map has 262,144 cells. Preview its expansion before running it:
@@ -58,7 +58,7 @@ python -m tools.batch_experiment_manager --config configs/batches/movingai_sourc
 
 ## Registry and provenance
 
-`../../map_registry.json` contains 60 active entries: 51 original source maps (`status: source_active`) and nine derived maps (`status: curated_active`). It also contains three inactive reference copies (`status: archived_reference_only`). `../../map_catalog.csv` is the spreadsheet-friendly export of all 63 existing entries.
+`../../map_registry.json` contains 179 active entries: 170 original source maps (`status: source_active`) and nine derived maps (`status: curated_active`). It also contains three inactive reference copies (`status: archived_reference_only`). `../../map_catalog.csv` is the spreadsheet-friendly export of all 182 registry entries.
 
 For every source map, the registry records its original filename, source family URL, source SHA-256, project-file SHA-256, dimensions, free/blocked counts, effective obstacle ratio, and 4-connected component metrics. The nine derived maps additionally record crop coordinates and component-filtering metadata.
 

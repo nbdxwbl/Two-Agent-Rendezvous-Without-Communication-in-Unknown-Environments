@@ -1,0 +1,32 @@
+{
+  "source_archive": "verification.zip",
+  "conversion_policy": "Convert legacy verification CSVs to the canonical regular batch SUMMARY_FIELDS schema; no simulation rerun.",
+  "results": [
+    {
+      "source": "verification_dfs_R_vs_wait_L_60maps_ss2026_as2026_steps2n_60cases_20261119_075712_557759_3a009233.csv",
+      "output_csv": "batch_dfs_R_vs_wait_L_60maps_ss2026_as2026_steps2n_60cases_20261119_075712_557759_3a009233.csv",
+      "output_json": "batch_dfs_R_vs_wait_L_60maps_ss2026_as2026_steps2n_60cases_20261119_075712_557759_3a009233_summary.json",
+      "rows": 60,
+      "old_columns": 76,
+      "new_columns": 51,
+      "success_count": 60,
+      "failure_count": 0,
+      "execution_errors": 0,
+      "unique_run_ids": 60
+    },
+    {
+      "source": "verification_god_R_vs_god_L_60maps_ss2026_as2026_steps2n_60cases_20261119_075134_227683_343e5772.csv",
+      "output_csv": "batch_god_R_vs_god_L_60maps_ss2026_as2026_steps2n_60cases_20261119_075134_227683_343e5772.csv",
+      "output_json": "batch_god_R_vs_god_L_60maps_ss2026_as2026_steps2n_60cases_20261119_075134_227683_343e5772_summary.json",
+      "rows": 60,
+      "old_columns": 76,
+      "new_columns": 51,
+      "success_count": 60,
+      "failure_count": 0,
+      "execution_errors": 0,
+      "unique_run_ids": 60
+    }
+  ],
+  "total_rows": 120,
+  "total_columns_per_csv": 51
+}

@@ -172,6 +172,9 @@ def _make_policy(
         return WaitPolicy()
     if name == "random":
         return RandomWalkPolicy()
+    if name == "FBE-BT":
+        from algorithms.fbe_bt import FbeBT
+        return FbeBT(spec.get("meters_per_cell", 1.5))
     if name == "greedy":
         return GreedyFrontierExplorationPolicy(
             handedness=str(handedness),
@@ -217,7 +220,7 @@ def _make_policy(
         )
     raise ValueError(
         f"Unsupported algorithm {raw_name!r}. Available short names: "
-        "dfs, bfs, greedy, info, lat, short_dfs, cut_dfs, edge, explore_edge, away, god, random, demo, wait."
+        "dfs, bfs, greedy, FBE-BT, info, lat, short_dfs, cut_dfs, edge, explore_edge, away, god, random, demo, wait."
     )
 
 

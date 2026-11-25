@@ -30,15 +30,15 @@ def test_all_maps_verification_config_expands_all_active_registry_maps():
         timestamp="preview",
         verification_fingerprint=_verification_fingerprint(cases, entries),
     )
-    assert generated.startswith("batch_greedy_R_vs_wait_L_60maps_")
+    assert generated.startswith("batch_god_R_vs_god_L_179maps_")
     assert generated.endswith("_preview_" + _verification_fingerprint(cases, entries)[:8])
-    assert len(entries) == 60
-    assert len(cases) == 60
+    assert len(entries) == 179
+    assert len(cases) == 179
     assert CSV_FIELDS == SUMMARY_FIELDS
     assert {entry["category"] for entry in entries} == {"maze", "random", "rooms"}
-    assert sum(entry["category"] == "maze" for entry in entries) == 21
-    assert sum(entry["category"] == "random" for entry in entries) == 24
-    assert sum(entry["category"] == "rooms" for entry in entries) == 15
+    assert sum(entry["category"] == "maze" for entry in entries) == 63
+    assert sum(entry["category"] == "random" for entry in entries) == 73
+    assert sum(entry["category"] == "rooms" for entry in entries) == 43
     assert all(case["map"]["registry_map_id"] for case in cases)
     assert all(case["simulation"]["max_steps"] == "2n" for case in cases)
 

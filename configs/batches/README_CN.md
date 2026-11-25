@@ -37,13 +37,13 @@ python -m tools.batch_experiment_manager --config configs/batches/movingai_sourc
 
 ## 全地图轻量验证入口
 
-新增 `all_maps_verification.json`，从 `maps/map_registry.json` 动态读取全部 60 张 active 地图：Maze 21 张、Random 24 张、Rooms 15 张。其中包括 51 张原始 512×512 地图和 9 张派生研究子图；默认排除 3 张 archived 参考地图。算法组合为 ExploreEdge 右优先 A / 左优先 B；起点种子和算法种子均为 2026；`max_steps` 为 `2n`，共 60 组。
+新增 `all_maps_verification.json`，从 `maps/map_registry.json` 动态读取全部 179 张 active 地图：Maze 63 张、Random 73 张、Rooms 43 张。其中包括完整的 170 张原始 512×512 地图和 9 张派生研究子图；默认排除 3 张 archived 参考副本。算法组合为 GOD 右优先 A / 左优先 B；起点种子和算法种子均为 2026；`max_steps` 为 `2n`，共 179 组。
 
 ```bash
 # 只预览地图数量、分类和前 10 组，不运行仿真
 python -m tools.verification_batch_manager --config configs/batches/all_maps_verification.json --list-only
 
-# 正式运行全部 active 地图
+# 正式运行全部 179 张 active 地图
 python -m tools.verification_batch_manager --config configs/batches/all_maps_verification.json
 ```
 
@@ -52,7 +52,7 @@ python -m tools.verification_batch_manager --config configs/batches/all_maps_ver
 - `*.csv`：逐地图/逐实验一行，包含地图信息与指纹、起点、算法、实际初始朝向、汇合状态、步数、移动/等待/阻塞统计、访问统计和剪枝统计。
 - `*_summary.json`：整批成功/失败/执行异常数量、总体成功率、按地图类别统计、平均成功步数、总耗时及失败案例。
 
-结果不会逐组追加，也不提供断点续跑；运行中断时不会留下中间结果，重新启动会重新执行整批。配置中的 `map_registry.map_ids` 可选用于只验证指定地图 ID，便于小规模测试；正式全地图配置不设置该字段。
+结果不会逐组追加，也不提供断点续跑；运行中断时不会留下中间结果，重新启动会重新执行整批。配置中的 `map_registry.map_ids` 可选用于只验证指定地图 ID，便于小规模测试；正式全地图配置不设置该字段。当前默认展开 179 组（一个算法组合、一个种子）。
 
 ## 输出规则
 
@@ -65,3 +65,5 @@ results/experiments/<algorithm_A>__<algorithm_B>/<map_id>/<experiment_name>/<run
 ```
 
 批量运行串行执行。每组完成后向同一份汇总 CSV 写入一行；批次结束时在该文件内更新最终状态和结束时间。当前不提供断点续跑，也不会创建 checkpoint 文件。单次实验配置字段及全部算法参数统一见 [`../README_CONFIG_CN.md`](../README_CONFIG_CN.md)。
+
+`algorithm_pairs` 中可将任一方设为 `{"name":"FBE-BT"}`，另一方可用 FBE-BT 或 edge 等独立策略。例如 `{"agent_a":{"name":"FBE-BT"},"agent_b":{"name":"edge","handedness":"left"}}`。

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from array import array
 from collections import deque
 import copy
 from dataclasses import dataclass, field
@@ -106,40 +107,38 @@ class GridMap(BaseMap):
         """Build BFS-ordered flat-index groups and a compact label grid."""
         offsets = self._neighbor_offsets(connectivity)
         h, w = self.grid.shape
-        labels = np.zeros((h, w), dtype=np.int32)
+        # An occupied sentinel border removes coordinate/bounds checks from
+        # the BFS loop. Byte indexing avoids allocating NumPy scalar objects.
+        stride = w + 2
+        occupied = bytearray(np.pad(self.grid, 1, constant_values=1).tobytes())
+        neighbor_steps = tuple(dy * stride + dx for dx, dy in offsets)
+        labels = np.zeros(h * w, dtype=np.int32)
         components: list[np.ndarray] = []
-        next_label = 0
         index_dtype = np.int32 if h * w <= np.iinfo(np.int32).max else np.int64
 
-        for start_y in range(h):
-            for start_x in range(w):
-                if self.grid[start_y, start_x] != 0 or labels[start_y, start_x] != 0:
+        for y in range(h):
+            row_start = (y + 1) * stride + 1
+            for start in range(row_start, row_start + w):
+                if occupied[start]:
                     continue
-                next_label += 1
-                labels[start_y, start_x] = next_label
-                queue = deque([start_y * w + start_x])
-                component: list[int] = []
+                occupied[start] = 1
+                queue = deque([start])
+                group = array("q" if h * stride + w + 2 >= 2**31 else "i")
                 while queue:
-                    index = queue.popleft()
-                    y, x = divmod(index, w)
-                    component.append(index)
-                    for dx, dy in offsets:
-                        nx, ny = x + dx, y + dy
-                        if (
-                            0 <= nx < w
-                            and 0 <= ny < h
-                            and self.grid[ny, nx] == 0
-                            and labels[ny, nx] == 0
-                        ):
-                            labels[ny, nx] = next_label
-                            queue.append(ny * w + nx)
-                index_values = np.asarray(component, dtype=index_dtype)
-                # Immutable backing prevents callers from re-enabling writes on
-                # arrays returned by the public index-group API.
-                indices = np.frombuffer(index_values.tobytes(order="C"), dtype=index_dtype)
-                components.append(indices)
+                    cell = queue.popleft()
+                    group.append(cell)
+                    for offset in neighbor_steps:
+                        neighbor = cell + offset
+                        if not occupied[neighbor]:
+                            occupied[neighbor] = 1
+                            queue.append(neighbor)
+                # Translate padded indices in bulk, preserving BFS order.
+                padded = np.asarray(group)
+                flat = ((padded // stride - 1) * w + padded % stride - 1).astype(index_dtype)
+                labels[flat] = len(components) + 1
+                components.append(np.frombuffer(flat.tobytes(), dtype=index_dtype))
 
-        immutable_labels = np.frombuffer(labels.tobytes(order="C"), dtype=np.int32).reshape(h, w)
+        immutable_labels = np.frombuffer(labels.tobytes(), dtype=np.int32).reshape(h, w)
         return tuple(components), immutable_labels
 
     def connected_component_index_groups(

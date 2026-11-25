@@ -12,11 +12,11 @@
   "algorithm_pairs": [
     {
       "agent_a": {
-        "name": "explore_edge",
+        "name": "FBE-BT",
         "handedness": "right"
       },
       "agent_b": {
-        "name": "explore_edge",
+        "name": "FBE-BT",
         "handedness": "left"
       }
     }

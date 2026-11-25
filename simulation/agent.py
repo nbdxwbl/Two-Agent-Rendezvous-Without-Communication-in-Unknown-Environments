@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import Counter
 
 from maps.base_map import Position
+from simulation.private_memory import ObservedTerrain
 from simulation.records import (
     ActionOutcome,
     ActionResult,
@@ -42,6 +43,7 @@ class Agent:
             raise ValueError("agent_id must be 'A' or 'B'.")
         if not isinstance(retain_history, bool):
             raise TypeError("retain_history must be a bool.")
+        self._static_terrain = False
         self.agent_id = agent_id
         self.retain_history = retain_history
         self.position = tuple(start_position)
@@ -64,8 +66,10 @@ class Agent:
         # stable even though the current agent state continues to grow.
         self._known_at: dict[Position, int] = {}
         self._visited_at: dict[Position, int] = {self.position: 0}
-        self._visit_count_events: dict[Position, list[tuple[int, int]]] = {
-            self.position: [(0, 1)]
+        # Most explored cells have one visit. Store just its step until
+        # the second visit needs a searchable history.
+        self._visit_count_events: dict[Position, int | list[tuple[int, int]] | PackedVisitEvents] = {
+            self.position: 0
         }
         self._known_count_by_step = StepCountIndex()
         self._known_version = 0
@@ -84,6 +88,8 @@ class Agent:
         step = int(observation.step)
         for cell in observation.cells:
             previous_state = self.known_map.get(cell.position)
+            if previous_state is cell.state:
+                continue
             if previous_state is None:
                 self._known_version += 1
                 self._known_at[cell.position] = step
@@ -117,9 +123,12 @@ class Agent:
             next_step = (self.latest_observation.step + 1) if self.latest_observation else len(self.trajectory)
             events = self._visit_count_events.get(self.position)
             if events is None:
-                self._visit_count_events[self.position] = [(
-                    next_step, self.visit_counts[self.position]
-                )]
+                count = self.visit_counts[self.position]
+                self._visit_count_events[self.position] = next_step if count == 1 else [(next_step, count)]
+            elif isinstance(events, int):
+                self._visit_count_events[self.position] = [
+                    (events, 1), (next_step, self.visit_counts[self.position])
+                ]
             elif (
                 not self.retain_history
                 and isinstance(events, list)
@@ -155,7 +164,7 @@ class Agent:
         visited_view = VisitedCellsSnapshot(
             self._visited_at, snapshot_step, self._visited_count_by_step
         )
-        return AgentObservation(
+        view = AgentObservation(
             agent_id=self.agent_id,
             step=snapshot_step,
             position=self.position,
@@ -172,10 +181,18 @@ class Agent:
             known_free_version=self._known_free_version,
         )
 
+        if self._static_terrain:
+            object.__setattr__(view, "_static_terrain", True)
+        return view
+
     def statistics(self, total_free_cells: int) -> dict[str, int | float]:
         unique_visited = len(self.visited_cells)
-        known_free = sum(state is CellState.FREE for state in self.known_map.values())
-        known_obstacles = sum(state is CellState.OBSTACLE for state in self.known_map.values())
+        if isinstance(self.known_map, ObservedTerrain):
+            known_free = self.known_map.free_count
+            known_obstacles = len(self.known_map) - known_free
+        else:
+            known_free = sum(state is CellState.FREE for state in self.known_map.values())
+            known_obstacles = sum(state is CellState.OBSTACLE for state in self.known_map.values())
         return {
             "move_count": self.move_count,
             "wait_count": self.wait_count,
@@ -187,3 +204,73 @@ class Agent:
             "known_free_cells": known_free,
             "known_obstacle_cells": known_obstacles,
         }
+
+
+class VerificationObservation(AgentObservation):
+    _static_terrain = True
+    _static_verification = True
+
+
+class VerificationAgent(Agent):
+    """Current private state for built-in policies in summary-only verification."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._needs_sensing = True
+
+    def update_observation(self, observation):
+        if self._needs_sensing:
+            terrain = self.known_map
+            if isinstance(terrain, dict):
+                added = []
+                for cell in observation.cells:
+                    if cell.position not in terrain:
+                        terrain[cell.position] = cell.state
+                        self._known_free_version += cell.state is CellState.FREE
+                        added.append(cell)
+                self._new_cells = added
+                # Sparse dictionaries are fast early on. Switch once, when
+                # hashing and retaining a coordinate tuple per cell is costly.
+                if len(terrain) >= 32768:
+                    self.known_map = ObservedTerrain.from_known_map(terrain)
+            else:
+                self._new_cells = terrain.observe(observation.cells)
+                self._known_free_version = terrain.free_count
+            self._known_version = len(self.known_map)
+            self._needs_sensing = False
+        else:
+            self._new_cells = ()
+        self.latest_observation = observation
+
+    def apply_action_result(self, result):
+        self.position = result.final_position
+        if result.outcome is ActionOutcome.MOVED:
+            self._needs_sensing = self.position not in self.visited_cells
+            if self._needs_sensing:
+                self.visited_cells.add(self.position)
+            self.move_count += 1
+        elif result.outcome is ActionOutcome.WAITED:
+            self.wait_count += 1
+        elif result.outcome is ActionOutcome.BLOCKED_BOUNDARY:
+            self.blocked_boundary_count += 1
+        elif result.outcome is ActionOutcome.BLOCKED_OBSTACLE:
+            self.blocked_obstacle_count += 1
+
+    def decision_view(self, step):
+        # Only these built-in policies use this transient view. Synchronous
+        # decisions finish before either agent receives its next observation.
+        view = object.__new__(VerificationObservation)
+        # These built-in transient views already have normalized fields.
+        # Initialize their backing dictionary once, keeping cached properties
+        # per decision and leaving ordinary immutable snapshots independent.
+        object.__setattr__(view, "__dict__", {
+            "agent_id": self.agent_id, "step": step, "position": self.position,
+            "latest_observation": self.latest_observation,
+            "_known_cells_view": KnownCellsSnapshot(self.known_map),
+            "_visited_cells_view": self.visited_cells, "_visit_counts_view": (),
+            "_trajectory_view": (), "_known_map_snapshot": self.known_map,
+            "_visited_snapshot": self.visited_cells, "known_map_version": self._known_version,
+            "known_free_version": self._known_free_version, "_new_cells": self._new_cells,
+            "known_state": self.known_map.get, "has_visited": self.visited_cells.__contains__,
+        })
+        return view

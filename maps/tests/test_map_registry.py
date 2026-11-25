@@ -10,9 +10,9 @@ MAPS_ROOT = Path(__file__).resolve().parents[1]
 def test_registry_lists_curated_and_original_source_maps():
     registry = MapRegistry(MAPS_ROOT / "map_registry.json")
     active = registry.list_maps(active_only=True)
-    assert len(active) == 60
+    assert len(active) == 179
     assert sum(item["status"] == "curated_active" for item in active) == 9
-    assert sum(item["status"] == "source_active" for item in active) == 51
+    assert sum(item["status"] == "source_active" for item in active) == 170
     assert {item["category"] for item in active} == {"maze", "random", "rooms"}
 
 
@@ -23,7 +23,7 @@ def test_original_source_map_counts_and_dimensions():
         category: sum(item["category"] == category for item in source_maps)
         for category in ("maze", "random", "rooms")
     }
-    assert counts == {"maze": 18, "random": 21, "rooms": 12}
+    assert counts == {"maze": 60, "random": 70, "rooms": 40}
     assert all(item["width"] == 512 and item["height"] == 512 for item in source_maps)
 
 
@@ -48,7 +48,7 @@ def test_512_maps_are_active_sources_or_archived_references():
     all_maps = registry.list_maps(active_only=False)
     active_sources = [item for item in all_maps if item.get("status") == "source_active"]
     archived = [item for item in all_maps if not item["active"]]
-    assert len(active_sources) == 51
+    assert len(active_sources) == 170
     assert len(archived) == 3
     assert all(item["width"] == 512 and item["height"] == 512 for item in archived)
 

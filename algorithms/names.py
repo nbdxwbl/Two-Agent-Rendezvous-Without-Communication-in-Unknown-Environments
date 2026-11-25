@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 _ALIASES = {
+    "fbe_bt": "FBE-BT",
+    "fbe-bt": "FBE-BT",
     "away_left": "away",
     "away_right": "away",
     "edge_left": "edge",
@@ -42,7 +44,7 @@ _ALIASES = {
 CANONICAL_ALGORITHMS = {
     "dfs", "bfs", "greedy", "short_dfs", "god", "random",
     "demo", "wait", "cut_dfs", "edge", "explore_edge", "away",
-    "info", "lat",
+    "info", "lat", "FBE-BT",
 }
 
 
@@ -79,6 +81,8 @@ def supported_algorithm_names() -> set[str]:
 def algorithm_result_label(name: str, handedness: str | None = None) -> str:
     raw = str(name).strip().lower()
     base = canonical_algorithm_name(raw)
+    if base == "FBE-BT":
+        return base
     hand = (handedness or handedness_from_alias(raw) or "").strip().lower()
     if base.endswith(("_l", "_r")):
         return f"{base[:-2]}_{base[-1].upper()}"

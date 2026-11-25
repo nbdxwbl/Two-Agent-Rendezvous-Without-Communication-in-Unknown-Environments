@@ -143,6 +143,33 @@ class _PrunedSetUnion:
         return position in self._first or position in self._second
 
 
+def _ring_may_split(mask: int) -> bool:
+    """Whether UNKNOWN cardinal cells occupy separate arcs of the ring."""
+    unknown_cardinals = [
+        index for index in (0, 2, 4, 6)
+        if mask & (1 << index)
+    ]
+    if len(unknown_cardinals) <= 1:
+        return False
+
+    available = [mask & (1 << i) for i in range(8)]
+    start = unknown_cardinals[0]
+    reached = {start}
+    queue = [start]
+    head = 0
+    while head < len(queue):
+        index = queue[head]
+        head += 1
+        for neighbor_index in ((index - 1) & 7, (index + 1) & 7):
+            if available[neighbor_index] and neighbor_index not in reached:
+                reached.add(neighbor_index)
+                queue.append(neighbor_index)
+    return any(index not in reached for index in unknown_cardinals[1:])
+
+
+_RING_SPLITS = tuple(_ring_may_split(mask) for mask in range(256))
+
+
 class CutDFS(ShortestBacktrackingDFS):
     """Shortest-backtracking DFS with strict pruning and shortest evacuation."""
 
@@ -193,6 +220,7 @@ class CutDFS(ShortestBacktrackingDFS):
         self._topology_dirty = False
         self._last_enclosed_detection_was_full = False
         self._frontier_cells_cache: set[Position] = set()
+        self._visible_row_bits = None
         self._visible_bounds: tuple[int, int, int, int] | None = None
         self._last_pruned_region_size = 0
         self._total_pruned_region_cells = 0
@@ -201,7 +229,7 @@ class CutDFS(ShortestBacktrackingDFS):
         self._total_pruned_unknown_count = 0
         self._total_pruned_known_free_count = 0
         self._last_zero_liberty_component_count = 0
-        self._evacuation_path: list[Position] | None = None
+        self._evacuation_path: list[Position] | deque[Position] | None = None
         self._evacuation_target: Position | None = None
         self._evacuation_events = 0
         self._evacuation_moves = 0
@@ -250,26 +278,11 @@ class CutDFS(ShortestBacktrackingDFS):
             (x - 1, y),       # W
             (x - 1, y - 1),   # NW
         )
-        unknown_cardinals = [
-            index for index in (0, 2, 4, 6)
-            if ring[index] not in visible
-        ]
-        if len(unknown_cardinals) <= 1:
-            return False
-
-        available = [cell not in visible for cell in ring]
-        start = unknown_cardinals[0]
-        reached = {start}
-        queue = [start]
-        head = 0
-        while head < len(queue):
-            index = queue[head]
-            head += 1
-            for neighbor_index in ((index - 1) & 7, (index + 1) & 7):
-                if available[neighbor_index] and neighbor_index not in reached:
-                    reached.add(neighbor_index)
-                    queue.append(neighbor_index)
-        return any(index not in reached for index in unknown_cardinals[1:])
+        mask = 0
+        for index, cell in enumerate(ring):
+            if cell not in visible:
+                mask |= 1 << index
+        return _RING_SPLITS[mask]
 
     def _is_enclosed_unknown(self, position: Position) -> bool:
         if self._enclosed_cache_mode != "bits":
@@ -556,6 +569,7 @@ class CutDFS(ShortestBacktrackingDFS):
         rebuilding those O(known-map-size) sets for every pruning scan.
         """
         if not self._incremental_cache_ready:
+            self._visible_row_bits = None
             iter_known_items = getattr(observation, "_iter_known_items", None)
             if callable(iter_known_items):
                 known_items = iter_known_items()
@@ -633,6 +647,12 @@ class CutDFS(ShortestBacktrackingDFS):
                 return self._refresh_incremental_caches(observation)
 
             has_visited = getattr(observation, "has_visited", None)
+            delta = getattr(observation, "_new_cells", None)
+            if (delta is not None and len(self._visible_cells_cache) + len(delta)
+                    == observation.known_map_version):
+                # In static verification only the current position can become
+                # visited. It is removed below even when the cross is unchanged.
+                cells = delta
             affected_frontiers: set[Position] = set()
             for cell in cells:
                 position = cell.position
@@ -652,6 +672,8 @@ class CutDFS(ShortestBacktrackingDFS):
                         self._topology_dirty = True
                     self._visible_cells_cache.add(position)
                     insort(self._visible_by_row_cache.setdefault(y, []), x)
+                    if self._visible_row_bits is not None:
+                        self._mark_visible_bit(x, y)
                     self._newly_visible_since_scan.add(position)
                     affected_frontiers.add(position)
                     affected_frontiers.update(self._neighbors(position))
@@ -727,7 +749,8 @@ class CutDFS(ShortestBacktrackingDFS):
         # current DFS stack. Keep the original stack ordering; BFS only chooses
         # the shortest route to that fixed destination.
         target = None
-        for node in reversed(self._stack[:-1]):
+        for index in range(len(self._stack) - 2, -1, -1):
+            node = self._stack[index]
             if node in all_pruned:
                 continue
             if self._has_pending_known_branch(exploration_view, node):
@@ -887,6 +910,35 @@ class CutDFS(ShortestBacktrackingDFS):
                     enclosed.add((min_x + x_index, absolute_y))
         return enclosed
 
+    def _mark_visible_bit(self, x, y):
+        origin, bits = self._visible_row_bits.get(y, (x, 0))
+        if x < origin:
+            bits <<= origin - x
+            origin = x
+        self._visible_row_bits[y] = origin, bits | (1 << (x - origin))
+
+    def _unknown_raster(self, visible_by_row, min_x, min_y, width, height):
+        # Each private row has its own origin, so expansion to the left
+        # need only shift that row. Pack the current padded box in bulk.
+        if not self._incremental_cache_ready:
+            mask = _np.ones((height, width), dtype=_np.uint8)
+            for y, xs in visible_by_row.items():
+                mask[y - min_y, _np.asarray(xs, dtype=_np.intp) - min_x] = 0
+            return mask
+        if self._visible_row_bits is None:
+            self._visible_row_bits = {}
+            for y, xs in visible_by_row.items():
+                for x in xs:
+                    self._mark_visible_bit(x, y)
+        stride = (width + 7) // 8
+        packed = bytearray(height * stride)
+        for y, (origin, bits) in self._visible_row_bits.items():
+            offset = (y - min_y) * stride
+            packed[offset:offset + stride] = (bits << (origin - min_x)).to_bytes(stride, "little")
+        rows = _np.frombuffer(packed, dtype=_np.uint8).reshape(height, stride)
+        visible = _np.unpackbits(rows, axis=1, count=width, bitorder="little")
+        return visible ^ 1
+
     def _enclosed_components(
         self, observation: AgentObservation
     ) -> list[set[Position]]:
@@ -990,26 +1042,17 @@ class CutDFS(ShortestBacktrackingDFS):
             if size >= 1024 and _scipy_label is not None and _np is not None:
                 # Use compiled 4-connected labeling once the Python per-cell
                 # queue becomes more expensive than building a compact mask.
-                unknown_mask = _np.ones((height, width), dtype=_np.uint8)
-                for y, xs in visible_by_row.items():
-                    row = y - min_y
-                    if 0 <= row < height:
-                        for x in xs:
-                            column = x - min_x
-                            if 0 <= column < width:
-                                unknown_mask[row, column] = 0
+                unknown_mask = self._unknown_raster(visible_by_row, min_x, min_y, width, height)
                 labels, _ = _scipy_label(
                     unknown_mask, structure=_FOUR_CONNECTED_STRUCTURE
                 )
                 outside_label = int(labels[0, 0])
                 if use_row_bits:
                     row_masks = {}
-                    for row in range(1, height - 1):
-                        enclosed_row = (labels[row] != 0) & (labels[row] != outside_label)
-                        packed = _np.packbits(enclosed_row, bitorder="little")
-                        bits = int.from_bytes(packed.tobytes(), "little")
-                        if bits:
-                            row_masks[min_y + row] = bits
+                    enclosed = (labels != 0) & (labels != outside_label)
+                    packed = _np.packbits(enclosed, axis=1, bitorder="little")
+                    for row in _np.flatnonzero(packed.any(axis=1)):
+                        row_masks[min_y + int(row)] = int.from_bytes(packed[row].tobytes(), "little")
                 else:
                     rows, columns = _np.nonzero(
                         (labels != 0) & (labels != outside_label)
@@ -1347,7 +1390,9 @@ class CutDFS(ShortestBacktrackingDFS):
 
         path = self._route_path
         if path and len(path) > 1 and path[1] == current:
-            path = path[1:]
+            if not isinstance(path, deque):
+                path = deque(path)
+            path.popleft()
         elif not path or path[0] != current:
             path = None
 
@@ -1436,88 +1481,27 @@ class CutDFS(ShortestBacktrackingDFS):
             if known_free is not None
             else lambda position: raw.known_state(position) is CellState.FREE
         )
-        if not is_known_free(current):
-            return None
-
-        # Pending DFS ancestors always outrank global frontiers, even if a
-        # frontier is closer. Pre-index only eligible ancestors, then search
-        # by BFS layers. The first layer containing an eligible ancestor is
-        # globally nearest; ties retain the original deepest-stack preference.
-        stack_index: dict[Position, int] = {}
-        for index, node in enumerate(self._stack[:-1]):
+        def pending(node):
             if node in self._pruned_cells:
-                continue
+                return False
+            if not self._incremental_cache_ready:
+                return self._has_pending_known_branch(observation, node)
+            return any(neighbor in self._known_free_unvisited_cache
+                       and neighbor not in self._discovered
+                       for neighbor in self._neighbors(node))
+
+        def frontier(node):
+            if node in self._pruned_cells:
+                return False
             if self._incremental_cache_ready:
-                x, y = node
-                has_branch = any(
-                    neighbor in self._known_free_unvisited_cache
-                    and neighbor not in self._discovered
-                    for neighbor in ((x, y - 1), (x + 1, y), (x, y + 1), (x - 1, y))
-                )
-            else:
-                has_branch = self._has_pending_known_branch(observation, node)
-            if has_branch:
-                stack_index[node] = index
+                return node in self._frontier_cells_cache
+            return is_known_frontier(observation, node)
 
-        deltas = tuple(
-            ACTION_DELTAS[action]
-            for action in relative_action_order(self._heading, self.handedness)
+        return self._search_backtrack_layers(
+            raw, current, is_known_free, pending, frontier,
+            possible_ancestors=(not self._incremental_cache_ready
+                                or bool(self._known_free_unvisited_cache)),
         )
-        queue: deque[Position] = deque([current])
-        parent: dict[Position, Position | None] = {current: None}
-        first_frontier: Position | None = None
-        while queue:
-            layer_size = len(queue)
-            best_stack_target: Position | None = None
-            best_stack_index = -1
-            for _ in range(layer_size):
-                node = queue.popleft()
-                index = stack_index.get(node)
-                if index is not None and index > best_stack_index:
-                    best_stack_target = node
-                    best_stack_index = index
-
-                if node != current and first_frontier is None:
-                    is_frontier = (
-                        node in self._frontier_cells_cache
-                        if self._incremental_cache_ready
-                        else is_known_frontier(observation, node)
-                    )
-                    if is_frontier and node not in self._pruned_cells:
-                        first_frontier = node
-
-                x, y = node
-                for dx, dy in deltas:
-                    neighbor = (x + dx, y + dy)
-                    if neighbor in parent or not is_known_free(neighbor):
-                        continue
-                    parent[neighbor] = node
-                    queue.append(neighbor)
-
-            if best_stack_target is not None:
-                target = best_stack_target
-                path = reconstruct_known_map_path(parent, target)
-                stack_distance = len(self._stack) - 1 - best_stack_index
-                if path is not None and len(path) > 1:
-                    self._estimated_saved_moves += max(
-                        0, stack_distance - (len(path) - 1)
-                    )
-                    self._start_route(target, "stack", path, raw)
-                    return self._advance_route(raw)
-
-            # If no pending ancestor exists at all, the first frontier popped
-            # by this BFS is exactly the old visit_order[0] frontier and can
-            # be selected without exploring the rest of the component.
-            if not stack_index and first_frontier is not None:
-                break
-
-        if first_frontier is not None:
-            path = reconstruct_known_map_path(parent, first_frontier)
-            if path is not None and len(path) > 1:
-                self._start_route(first_frontier, "frontier", path, raw)
-                return self._advance_route(raw)
-
-        return None
 
     def select_action(self, observation: AgentObservation) -> Action:
         self._physical_observation = observation
@@ -1534,11 +1518,15 @@ class CutDFS(ShortestBacktrackingDFS):
             current = observation.position
             path = self._evacuation_path
 
+            if not isinstance(path, deque):
+                path = deque(path)
+
             # Re-anchor if the simulator has advanced or the path was partially
             # consumed; never invent a move if the current cell is not on it.
             if path[0] != current:
                 try:
-                    path = path[path.index(current):]
+                    for _ in range(path.index(current)):
+                        path.popleft()
                 except ValueError:
                     self._evacuation_path = None
                     self._evacuation_target = None
@@ -1551,7 +1539,8 @@ class CutDFS(ShortestBacktrackingDFS):
                 # The reserved route may cross newly-pruned cells exactly once.
                 if observation.known_state(next_cell) is CellState.FREE:
                     action = action_between(current, next_cell)
-                    self._evacuation_path = path[1:]
+                    path.popleft()
+                    self._evacuation_path = path
                     self._evacuation_moves += 1
                     self._heading = action
                     return action

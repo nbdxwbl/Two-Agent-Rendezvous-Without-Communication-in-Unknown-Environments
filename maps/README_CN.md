@@ -1,4 +1,4 @@
-# 地图模块 v1.2（MovingAI 当前保留子集与派生研究子图）
+# 地图模块 v1.3（完整 MovingAI 原始地图集与派生研究子图）
 
 本模块服务于“未知环境无通信双智能体汇合策略研究与仿真”。当前地图集同时保留 MovingAI 原始基准地图和适合快速实验的派生小地图，所有地图均采用项目统一的二值栅格表示和四邻域连通规则。
 
@@ -6,22 +6,22 @@
 
 | 类型 | 数量 | 尺寸 | 用途 |
 |---|---:|---:|---|
-| MovingAI 原始 Maze | 18 | 512×512 | 迷宫走廊、分支与死胡同结构 |
-| MovingAI 原始 Random | 21 | 512×512 | 不同源障碍比例的随机地图 |
-| MovingAI 原始 Rooms | 12 | 512×512 | 不同房间尺度和连接口结构 |
+| MovingAI 原始 Maze | 60 | 512×512 | 迷宫走廊、分支与死胡同结构 |
+| MovingAI 原始 Random | 70 | 512×512 | 不同源障碍比例的随机地图 |
+| MovingAI 原始 Rooms | 40 | 512×512 | 不同房间尺度和连接口结构 |
 | MovingAI 派生研究子图 | 9 | 32×32、48×48、64×64 | 快速调试、算法对照和小规模重复实验 |
 | 项目功能测试地图 | 14 | 多种小尺寸 | 汇合、连通性、瓶颈、环路和前沿行为测试 |
 | 程序生成演示地图 | 2 | 小尺寸 | 地图生成与场景管理演示 |
 
-MovingAI 部分合计包含 **51 张原始 512×512 地图 + 9 张派生小地图**。`source_archive/` 另保留 3 张原始地图的参考副本 (inactive reference copies; excluded from active-map counts).
+MovingAI 部分合计包含 **170 张原始 512×512 地图 + 9 张派生小地图**。`source_archive/` 另保留 3 张原始地图的参考副本 (inactive reference copies; excluded from active-map counts).
 
 ## 2. MovingAI 原始地图目录与命名
 
 ```text
 maps/benchmarks/movingai/
-├── maze/                 # 18 张原始地图 + 3 张派生小地图
-├── random/               # 21 张原始地图 + 3 张派生小地图
-├── rooms/                # 12 张原始地图 + 3 张派生小地图
+├── maze/                 # 60 张原始地图 + 3 张派生小地图
+├── random/               # 70 张原始地图 + 3 张派生小地图
+├── rooms/                # 40 张原始地图 + 3 张派生小地图
 └── source_archive/       # 每个家族 1 张原始参考副本，默认不参与实验
 ```
 
@@ -29,11 +29,11 @@ maps/benchmarks/movingai/
 
 | 类别 | 原始文件名规律 | 数量 |
 |---|---|---:|
-| Maze | `maze512-{1,2,4,8,16,32}-{1..3}.map` | 6×3 = 18 |
-| Random | `random512-{10,15,20,25,30,35,40}-{1..3}.map` | 7×3 = 21 |
-| Rooms | `{8,16,32,64}room_{001..003}.map` | 4×3 = 12 |
+| Maze | `maze512-{1,2,4,8,16,32}-{0..9}.map` | 6×10 = 60 |
+| Random | `random512-{10,15,20,25,30,35,40}-{0..9}.map` | 7×10 = 70 |
+| Rooms | `{8,16,32,64}room_{000..009}.map` | 4×10 = 40 |
 
-这 51 张原始地图均保持 MovingAI 发布的 512×512 网格尺寸，没有裁剪、缩放或重采样。项目已逐张检查文件头、尺寸和符号映射；在本项目将 `T` 解释为障碍的二值模型下，51 张原始地图均具有一个四邻域可通行连通分量。
+这 170 张原始地图均保持 MovingAI 发布的 512×512 网格尺寸，没有裁剪、缩放或重采样。项目已逐张检查文件头、尺寸和符号映射；在本项目将 `T` 解释为障碍的二值模型下，170 张原始地图均具有一个四邻域可通行连通分量。
 
 ## 3. 九张派生研究子图
 
@@ -81,12 +81,12 @@ Random 家族文件名中的数字对应源地图 `@` 符号的标称比例；`T
 
 `map_registry.json` 是 MovingAI 地图的元数据来源，当前包含：
 
-- 60 张活动地图：51 张原始地图（`status: source_active`）+ 9 张派生地图（`status: curated_active`）。
+- 179 张活动地图：170 张原始地图（`status: source_active`）+ 9 张派生地图（`status: curated_active`）。
 - 3 张非活动参考副本（`status: archived_reference_only`）。
 - 每张地图的类别、相对路径、尺寸、SHA-256、来源信息和四邻域连通统计。
 - 派生地图额外记录裁剪与连通分量过滤信息。
 
-`map_catalog.csv` 是全部 63 条注册记录的 Excel 友好导出。修改地图文件后，应重新计算对应哈希并同步更新注册表与清单。
+`map_catalog.csv` 是全部 182 条注册记录的 Excel 友好导出。修改地图文件后，应重新计算对应哈希并同步更新注册表与清单。
 
 使用注册表：
 
@@ -95,10 +95,10 @@ from maps import MapRegistry
 
 registry = MapRegistry()
 
-# 60 张活动地图：51 张原始地图 + 9 张派生地图
+# 179 张活动地图：170 张原始地图 + 9 张派生地图
 active_maps = registry.list_maps(active_only=True)
 
-# 按类别筛选；Maze 共 21 张（18 原始 + 3 派生）
+# 按类别筛选；Maze 共 63 张（60 原始 + 3 派生）
 maze_maps = registry.list_maps(active_only=True, category="maze")
 
 # 通过 map_id 加载并校验 SHA-256 和尺寸
@@ -124,8 +124,8 @@ grid_map = registry.load("maze512-1-1")
 项目提供以下配置入口：
 
 - `configs/experiments/movingai_source_map_example.json`：原始 512×512 地图的单次实验示例。
-- `configs/batches/movingai_source_maps.json`：覆盖全部 51 张原始地图，默认使用 ExploreEdge 左右优先组合、seed 2026 和 `2n` 步数上限，共 51 组常规批量实验；每组保留单次运行结果。
-- `configs/batches/all_maps_verification.json`：通过 `tools.verification_batch_manager` 读取全部 60 张 active 地图（51 张原始地图 + 9 张派生子图），仅在内存中仿真，最终逐地图 CSV 和总体 JSON 保存到 `results/verification/`，不生成逐步日志或单次实验目录。当前 JSON 使用 `god/god` full-information oracle，不属于无通信策略。
+- `configs/batches/movingai_source_maps.json`：覆盖原始地图子集中的 51 张地图，默认使用 ExploreEdge 左右优先组合、seed 2026 和 `2n` 步数上限，共 51 组常规批量实验；每组保留单次运行结果。
+- `configs/batches/all_maps_verification.json`：通过 `tools.verification_batch_manager` 读取全部 179 张 active 地图（170 张原始地图 + 9 张派生子图），仅在内存中仿真，最终逐地图 CSV 和总体 JSON 保存到 `results/verification/`，不生成逐步日志或单次实验目录。当前 JSON 使用 `god/god` full-information oracle，不属于无通信策略。
 - `configs/batches/example_batch.json`：原有 9 张派生小地图的快速批量示例，不会自动扩展到 51 张原图。
 
 运行完整原始地图常规批次前，建议先预览组合：
@@ -134,7 +134,7 @@ grid_map = registry.load("maze512-1-1")
 python -m tools.batch_experiment_manager --config configs/batches/movingai_source_maps.json --list-only
 ```
 
-512×512 地图的自由格数量较多，`2n` 可能对应数十万轮仿真；完整批次耗时会明显高于 9 张派生小地图的批次。可通过编辑常规批量配置中的 `maps`、`seeds` 和 `algorithm_pairs` 选择家族、减少试验数或更换算法组合。全地图轻量验证配置则可通过 `map_registry.categories` 或 `map_registry.map_ids` 选择类别或指定地图。
+512×512 地图的自由格数量较多，`2n` 可能对应数十万轮仿真；完整批次耗时会明显高于 9 张派生小地图的批次。可通过编辑常规批量配置中的 `maps`、`seeds` 和 `algorithm_pairs` 选择家族、减少试验数或更换算法组合。全地图轻量验证配置默认读取全部 179 张 active 地图；仍可通过 `map_registry.categories` 或 `map_registry.map_ids` 临时选择类别或指定地图。
 
 ## 8. 功能测试地图与生成地图
 

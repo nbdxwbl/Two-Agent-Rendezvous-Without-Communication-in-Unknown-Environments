@@ -29,6 +29,9 @@ from algorithms.names import (
 from experiments.experiment_config import ExperimentConfig
 from experiments.scenario_manager import ScenarioManager, calculate_map_fingerprint
 from maps.map_registry import MapRegistry
+from simulation.agent import VerificationAgent
+from simulation.records import Action, CellState, LocalObservation, SimulationStatus
+from simulation.rendezvous import check_rendezvous
 from simulation.simulator import Simulator
 
 from tools.batch_experiment_manager import (
@@ -237,6 +240,85 @@ def _base_row(index: int, case: dict[str, Any], entry: dict[str, Any]) -> dict[s
     }
 
 
+class _SummarySimulator(Simulator):
+    _agent_class = VerificationAgent
+
+    _sensor_index = {Action.UP: 1, Action.RIGHT: 2, Action.DOWN: 3, Action.LEFT: 4}
+
+    def _advance_agent(self, agent, action, step):
+        previous = agent.latest_observation
+        if action is Action.WAIT:
+            agent.wait_count += 1
+        else:
+            target = previous.cells[self._sensor_index[action]]
+            if target.state is CellState.FREE:
+                agent.position = target.position
+                agent.move_count += 1
+                agent._needs_sensing = target.position not in agent.visited_cells
+                if agent._needs_sensing:
+                    agent.visited_cells.add(target.position)
+                agent.update_observation(self.environment.observe(
+                    target.position, observer_id=agent.agent_id, step=step
+                ))
+                return
+            if self.environment.is_in_bounds(target.position):
+                agent.blocked_obstacle_count += 1
+            else:
+                agent.blocked_boundary_count += 1
+        agent._new_cells = ()
+        agent.latest_observation = LocalObservation(
+            agent.agent_id, step, agent.position, previous.cells
+        )
+
+    def _summary_step(self):
+        # Both actions are selected before either move. The immutable local
+        # cross contains the same terrain used by resolve_joint_actions.
+        a, b = self.agent_a, self.agent_b
+        step = self.step_count
+        action_a = self.algorithm_a.select_action(a.decision_view(step))
+        action_b = self.algorithm_b.select_action(b.decision_view(step))
+        self.step_count = step + 1
+        self._advance_agent(a, action_a, self.step_count)
+        self._advance_agent(b, action_b, self.step_count)
+        status = check_rendezvous(a.position, b.position, self.environment)
+        if status is not None or self.step_count >= self.max_steps:
+            self.status = status or SimulationStatus.TIMEOUT
+            self._finalize()
+
+    def run(self):
+        self.initialize()
+        # These concrete policies return WAIT forever once complete. No
+        # callbacks, recorder or historical snapshots are used by this runner.
+        from algorithms.dfs import DepthFirstExplorationPolicy
+        from algorithms.shortest_backtracking_dfs import ShortestBacktrackingDFS
+        from algorithms.greedy_frontier import GreedyFrontierExplorationPolicy
+        from algorithms.info_frontier import InformationGainFrontierPolicy
+        absorbing = {DepthFirstExplorationPolicy, ShortestBacktrackingDFS,
+                     GreedyFrontierExplorationPolicy, InformationGainFrontierPolicy}
+        can_skip = (type(self.algorithm_a) in absorbing and type(self.algorithm_b) in absorbing
+                    and not self.retain_history and self.recorder is None)
+        while not self.is_terminal:
+            if can_skip and self.algorithm_a.is_complete and self.algorithm_b.is_complete:
+                remaining = self.max_steps - self.step_count
+                for agent in (self.agent_a, self.agent_b):
+                    agent.wait_count += remaining
+                    obs = agent.latest_observation
+                    agent.latest_observation = LocalObservation(
+                        obs.observer_id, self.max_steps, obs.center, obs.cells
+                    )
+                self.step_count = self.max_steps
+                self.status = SimulationStatus.TIMEOUT
+                self._finalize()
+                break
+            for _ in range(25000):
+                if self.is_terminal:
+                    break
+                self._summary_step()
+            if not self.is_terminal:
+                print(f"    {self.step_count}/{self.max_steps} 步", flush=True)
+        return self.summary()
+
+
 def _run_case(
     index: int,
     case: dict[str, Any],
@@ -297,7 +379,9 @@ def _run_case(
         )
 
         simulation_cfg = case.get("simulation", {})
-        simulator = Simulator.from_scenario(
+        compact_policies = {"dfs", "short_dfs", "cut_dfs", "greedy", "info", "edge", "explore_edge"}
+        simulator_type = _SummarySimulator if {name_a, name_b} <= compact_policies else Simulator
+        simulator = simulator_type.from_scenario(
             grid_map,
             scenario,
             policy_a,

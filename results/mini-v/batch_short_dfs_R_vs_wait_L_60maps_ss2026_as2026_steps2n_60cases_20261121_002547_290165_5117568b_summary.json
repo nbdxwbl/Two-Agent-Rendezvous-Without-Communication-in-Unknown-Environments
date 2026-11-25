@@ -1,0 +1,88 @@
+{
+  "batch_name": "batch_short_dfs_R_vs_wait_L_60maps_ss2026_as2026_steps2n_60cases_20261121_002547_290165_5117568b",
+  "batch_fingerprint": "5117568b8ce447bec78456ac75982c60fdd9e8c7d74e51d249f4d1c4c83bff61",
+  "batch_status": "completed",
+  "batch_started_at": "2026-11-21T00:25:47+00:00",
+  "batch_finished_at": "2026-11-21T10:09:45+00:00",
+  "batch_execution_error_count": 0,
+  "batch_simulation_success_count": 60,
+  "batch_simulation_failure_count": 0,
+  "batch_simulation_unknown_count": 0,
+  "batch_simulation_success_rate": 1.0,
+  "total_elapsed_seconds": 35037.3983901,
+  "map_registry_path": "C:\\Users\\21763\\Desktop\\毕业设计\\Graduation_Design_Code_Practice\\maps\\map_registry.json",
+  "active_map_count": 60,
+  "expanded_case_count": 60,
+  "completed_count": 60,
+  "success_count": 60,
+  "failure_count": 0,
+  "unknown_outcome_count": 0,
+  "execution_error_count": 0,
+  "success_rate": 1.0,
+  "mean_success_steps": 99739.21666666666,
+  "median_success_steps": 98064.0,
+  "mean_completed_steps": 99739.21666666666,
+  "mean_simulation_elapsed_seconds": 582.989697923334,
+  "category_summary": {
+    "maze": {
+      "case_count": 21,
+      "completed_count": 21,
+      "execution_error_count": 0,
+      "success_count": 21,
+      "failure_count": 0,
+      "success_rate": 1.0,
+      "mean_success_steps": 105462.14285714286
+    },
+    "random": {
+      "case_count": 24,
+      "completed_count": 24,
+      "execution_error_count": 0,
+      "success_count": 24,
+      "failure_count": 0,
+      "success_rate": 1.0,
+      "mean_success_steps": 101000.66666666667
+    },
+    "rooms": {
+      "case_count": 15,
+      "completed_count": 15,
+      "execution_error_count": 0,
+      "success_count": 15,
+      "failure_count": 0,
+      "success_rate": 1.0,
+      "mean_success_steps": 89708.8
+    }
+  },
+  "algorithm_pairs": [
+    {
+      "agent_a": {
+        "name": "short_dfs",
+        "handedness": "right"
+      },
+      "agent_b": {
+        "name": "wait",
+        "handedness": "left"
+      }
+    }
+  ],
+  "seeds": [
+    {
+      "start_seed": 2026,
+      "algorithm_seed": 2026
+    }
+  ],
+  "max_steps": "2n",
+  "output_files": {
+    "per_map_csv": "batch_short_dfs_R_vs_wait_L_60maps_ss2026_as2026_steps2n_60cases_20261121_002547_290165_5117568b.csv",
+    "aggregate_json": "batch_short_dfs_R_vs_wait_L_60maps_ss2026_as2026_steps2n_60cases_20261121_002547_290165_5117568b_summary.json"
+  },
+  "failed_cases": [],
+  "storage_policy": {
+    "step_records_saved": false,
+    "trajectory_files_saved": false,
+    "per_run_directories_created": false,
+    "scenario_files_saved": false,
+    "map_snapshots_saved": false,
+    "config_snapshots_saved": false,
+    "only_final_csv_and_json_written": true
+  }
+}

@@ -70,6 +70,8 @@ class Simulator:
     synchronous decision and execution semantics.
     """
 
+    _agent_class = Agent
+
     MODEL_VERSION = "1.4"
 
     @staticmethod
@@ -324,8 +326,11 @@ class Simulator:
         self.started_at = _utc_now()
         self._reset_algorithms()
 
-        self.agent_a = Agent("A", self.start_a, retain_history=self.retain_history)
-        self.agent_b = Agent("B", self.start_b, retain_history=self.retain_history)
+        self.agent_a = self._agent_class("A", self.start_a, retain_history=self.retain_history)
+        self.agent_b = self._agent_class("B", self.start_b, retain_history=self.retain_history)
+
+        if self._agent_class is Agent:
+            self.agent_a._static_terrain = self.agent_b._static_terrain = True
 
         observation_a = self.environment.observe(
             self.agent_a.position, observer_id="A", step=0

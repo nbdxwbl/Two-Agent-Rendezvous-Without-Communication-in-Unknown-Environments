@@ -40,7 +40,7 @@ class BaseMap:
         if not self.is_in_bounds(position):
             return False
         x, y = position
-        return bool(self.grid[y, x] == 0)
+        return not self.grid[y, x]
 
     def free_positions(self) -> list[Position]:
         """Return free cells in row-major order, preserving the original API."""

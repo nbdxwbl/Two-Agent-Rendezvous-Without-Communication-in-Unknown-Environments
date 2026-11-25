@@ -2,17 +2,25 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
+
 from maps.base_map import Position
 from simulation.records import Action, AgentObservation, CellState
 from algorithms.base_algorithm import BaseAlgorithm
 from algorithms.directional_search import (
     action_between,
-    known_free_neighbors,
+    relative_action_order,
     sample_initial_heading,
-    local_frontier_candidates,
     wall_contact_decision,
     ACTION_DELTAS,
 )
+
+
+@lru_cache(maxsize=8)
+def _local_order(heading, handedness):
+    # LocalObservation orders its cells as center, up, right, down, left.
+    indices = {Action.UP: 1, Action.RIGHT: 2, Action.DOWN: 3, Action.LEFT: 4}
+    return tuple((action, indices[action]) for action in relative_action_order(heading, handedness))
 
 
 class DepthFirstExplorationPolicy(BaseAlgorithm):
@@ -309,19 +317,9 @@ class DepthFirstExplorationPolicy(BaseAlgorithm):
                         self._heading = alignment_action
                         return alignment_action
 
-        candidates = [
-            item for item in known_free_neighbors(
-                observation, current, self._heading, self.handedness,
-                include_back=True,
-            )
-            if item[1] not in self._discovered and not observation.has_visited(item[1])
-        ]
-        candidates = local_frontier_candidates(candidates)
-
-        if candidates:
-            action, target = self._choose_frontier_candidate(
-                observation, current, candidates
-            )
+        selected = self._local_branch(observation, current)
+        if selected is not None:
+            action, target = selected
             self._discovered.add(target)
             self._parent[target] = current
             self._pending = (current, target, "descend")
@@ -334,6 +332,38 @@ class DepthFirstExplorationPolicy(BaseAlgorithm):
 
         self._complete = True
         return Action.WAIT
+
+    def _local_branch(self, observation, current):
+        if (getattr(observation, "_static_terrain", False)
+                and type(self)._choose_frontier_candidate
+                is DepthFirstExplorationPolicy._choose_frontier_candidate):
+            # The static verification cross already contains the exact four
+            # neighbour states and their coordinates, in sensor order.
+            cells = observation.latest_observation.cells
+            order = _local_order(self._heading, self.handedness)
+            hand, forward, opposite, back = order
+            if (cells[hand[1]].state is not CellState.OBSTACLE
+                    and cells[forward[1]].state is CellState.OBSTACLE):
+                order = (opposite, hand, forward, back)
+            for action, index in order:
+                cell = cells[index]
+                if (cell.state is CellState.FREE and cell.position not in self._discovered
+                        and not observation.has_visited(cell.position)):
+                    return action, cell.position
+            return None
+        x, y = current
+        candidates = []
+        for action in relative_action_order(self._heading, self.handedness):
+            dx, dy = ACTION_DELTAS[action]
+            target = (x + dx, y + dy)
+            if (target not in self._discovered
+                    and observation.known_state(target) is CellState.FREE
+                    and not observation.has_visited(target)):
+                candidates.append((action, target))
+
+        if candidates:
+            return self._choose_frontier_candidate(observation, current, candidates)
+        return None
 
     def _select_backtrack_action(
         self, observation: AgentObservation, current: Position

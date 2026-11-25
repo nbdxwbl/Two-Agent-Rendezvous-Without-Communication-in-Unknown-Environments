@@ -9,6 +9,7 @@ A grid-based simulator for two agents that rendezvous using independent local ob
 | `dfs` | Original left/right-priority depth-first search | `handedness` |
 | `short_dfs` | DFS with shortest-path return to pending branches and known frontiers | `handedness` |
 | `cut_dfs` | `short_dfs` + strict enclosed-region pruning + shortest known-map evacuation | `handedness` |
+| `FBE-BT` | Frontier exploration and trace-decay backtracking (v2.0 target persistence) | `meters_per_cell` (1.5) |
 | `edge` | `cut_dfs` + BFS approach to the flood-derived outer-face walk + hand-following fallback | `handedness` |
 | `explore_edge` | `edge` + open-space straight continuation + explored-area boundary following | `handedness` |
 | `away` | `explore_edge` + per-decision front/left/right row counts; fewer previously explored FREE cells outrank more, equal minimum counts use ExploreEdge; BFS backtracking/evacuation and Edge perimeter fallback bypass Away detection | `handedness` |

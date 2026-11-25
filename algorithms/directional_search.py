@@ -7,6 +7,7 @@ true GridMap, Environment, or the other agent's state.
 from __future__ import annotations
 
 import random
+from functools import lru_cache
 from collections import deque
 from collections.abc import Container
 from typing import Iterable
@@ -42,6 +43,7 @@ def action_between(source: Position, target: Position) -> Action:
     raise ValueError(f"Positions are not orthogonally adjacent: {source} -> {target}")
 
 
+@lru_cache(maxsize=8)
 def relative_action_order(heading: Action, handedness: str) -> tuple[Action, ...]:
     """Return L-F-R-B or R-F-L-B relative to the current heading."""
     if handedness not in {"left", "right"}:
@@ -195,6 +197,7 @@ def forward_action(heading: Action) -> Action:
     return heading
 
 
+@lru_cache(maxsize=8)
 def turn_action(heading: Action, turn: str) -> Action:
     """Return the absolute direction after a 90-degree relative turn."""
     if turn not in {"left", "right"}:
@@ -260,7 +263,7 @@ class PrivateKnownMapIndex:
 
     __slots__ = (
         "states", "free_cells", "frontier_gain", "_version", "_step",
-        "_is_pruned",
+        "_is_pruned", "_affected",
     )
 
     def __init__(self) -> None:
@@ -269,6 +272,7 @@ class PrivateKnownMapIndex:
         self.frontier_gain: dict[Position, int] = {}
         self._version: int | None = None
         self._step: int | None = None
+        self._affected = None
         self._is_pruned = None
 
     @staticmethod
@@ -323,7 +327,11 @@ class PrivateKnownMapIndex:
             self.frontier_gain.pop(position, None)
 
     def _rebuild(self, observation: AgentObservation) -> None:
-        self.states = dict(self._iter_initial_states(observation))
+        self._affected = None  # Full rebuild, no incremental delta.
+        if getattr(observation, "_static_verification", False):
+            self.states = observation._known_map_snapshot
+        else:
+            self.states = dict(self._iter_initial_states(observation))
         self.free_cells = {
             position for position, state in self.states.items()
             if state is CellState.FREE
@@ -343,6 +351,7 @@ class PrivateKnownMapIndex:
             self._rebuild(observation)
             return self
         if version == self._version:
+            self._affected = ()
             self._step = step
             return self
 
@@ -356,6 +365,34 @@ class PrivateKnownMapIndex:
             or step != self._step + 1
             or version < self._version
         ):
+            self._rebuild(observation)
+            return self
+
+        delta = getattr(observation, "_new_cells", None)
+        if (delta is not None and self.states is observation._known_map_snapshot
+                and is_pruned is None and len(delta) == version - self._version):
+            affected = set()
+            # Every newly observed coordinate removes one unknown neighbour
+            # from each adjacent old frontier. Newly free cells get their
+            # final gain only after the entire cross has been incorporated.
+            for cell in delta:
+                for neighbor in self._neighbors(cell.position):
+                    gain = self.frontier_gain.get(neighbor)
+                    if gain is not None:
+                        affected.add(neighbor)
+                        if gain == 1:
+                            del self.frontier_gain[neighbor]
+                        else:
+                            self.frontier_gain[neighbor] = gain - 1
+            for cell in delta:
+                if cell.state is CellState.FREE:
+                    self.free_cells.add(cell.position)
+                    self._refresh(cell.position)
+                    affected.add(cell.position)
+            self._affected = affected
+            self._version, self._step = version, step
+            return self
+        if getattr(observation, "_static_verification", False):
             self._rebuild(observation)
             return self
 
@@ -391,6 +428,7 @@ class PrivateKnownMapIndex:
             self._rebuild(observation)
             return self
 
+        self._affected = affected
         for position in affected:
             self._refresh(position)
         self._version = version
@@ -412,7 +450,7 @@ def known_free_bfs_first_frontier(
 ) -> list[Position] | None:
     """Return the first frontier in the original deterministic BFS visit order.
 
-    The search terminates when the first qualifying node is dequeued. This is
+    The search terminates when the first qualifying node is discovered. This is
     exactly the first candidate that the previous full-tree implementation
     would select, while avoiding traversal of the rest of the known component.
     """
@@ -424,14 +462,14 @@ def known_free_bfs_first_frontier(
     parent: dict[Position, Position | None] = {start: None}
     while queue:
         current = queue.popleft()
-        if current != start and current in frontier_cells and current not in excluded:
-            return reconstruct_known_map_path(parent, current)
         x, y = current
         for dx, dy in deltas:
             neighbor = (x + dx, y + dy)
             if neighbor in parent or neighbor not in free_cells:
                 continue
             parent[neighbor] = current
+            if neighbor in frontier_cells and neighbor not in excluded:
+                return reconstruct_known_map_path(parent, neighbor)
             queue.append(neighbor)
     return None
 

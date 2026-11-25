@@ -267,11 +267,19 @@ class VisitCountsSnapshot(Sequence[tuple[Position, int]]):
         count = _count_at_step(self._count_by_step, self._step)
         if count is not None:
             return count
-        return sum(bool(events and events[0][0] <= self._step) for events in self._events.values())
+        return sum(
+            events <= self._step if isinstance(events, int)
+            else bool(events and events[0][0] <= self._step)
+            for events in self._events.values()
+        )
 
     def __iter__(self) -> Iterator[tuple[Position, int]]:
         for position in sorted(self._events, key=_position_key):
             events = self._events[position]
+            if isinstance(events, int):
+                if events <= self._step:
+                    yield position, 1
+                continue
             index = bisect_right(events, (self._step, float("inf"))) - 1
             if index >= 0:
                 yield position, events[index][1]

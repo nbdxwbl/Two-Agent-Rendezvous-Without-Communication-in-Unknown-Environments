@@ -53,7 +53,7 @@ class InformationGainFrontierPolicy(BaseAlgorithm):
         self.initial_heading = sample_initial_heading(seed)
         self._heading = self.initial_heading
         self._target: Position | None = None
-        self._path: list[Position] | None = None
+        self._path: deque[Position] | None = None
         self._path_version = -1
         self._complete = False
         self._targets_selected = 0
@@ -166,14 +166,6 @@ class InformationGainFrontierPolicy(BaseAlgorithm):
         previous_step = index._step
         latest = getattr(observation, "latest_observation", None)
         cells = getattr(latest, "cells", None)
-        newly_seen_count = None
-        if previous_version is not None and cells is not None:
-            newly_seen_count = len({
-                tuple(cell.position)
-                for cell in cells
-                if tuple(cell.position) not in index.states
-            })
-
         index.update(observation)
 
         can_apply_delta = (
@@ -184,10 +176,18 @@ class InformationGainFrontierPolicy(BaseAlgorithm):
             and step == self._frontier_cache_step + 1
             and step == previous_step + 1
             and cells is not None
-            and version - previous_version == newly_seen_count
+            and index._affected is not None
         )
         if not can_apply_delta:
             self._rebuild_unvisited_frontiers(observation, index)
+        elif isinstance(observation, AgentObservation) and observation._visited_snapshot is not None:
+            # On a simulator step only the current cell can become visited.
+            # Other candidate changes are confined to the map index delta.
+            for position in index._affected:
+                gain = index.frontier_gain.get(position, 0)
+                self._set_unvisited_frontier(
+                    position, gain if gain and not observation.has_visited(position) else 0
+                )
         else:
             affected: set[Position] = set()
             for cell in cells:
@@ -248,6 +248,12 @@ class InformationGainFrontierPolicy(BaseAlgorithm):
             if self._unvisited_frontier_counts[gain] > 0
         }
         self._last_frontier_candidates = len(frontier_targets)
+        if (not frontier_targets and getattr(observation, "_static_terrain", False)
+                and len(free_cells) == observation.visited_cell_count):
+            # Every known FREE cell is connected to an observed center.
+            # The reference BFS would exhaust this entire visited component.
+            self._last_search_nodes = len(free_cells)
+            return None
 
         queue = deque([current])
         parent: dict[Position, Position | None] = {current: None}
@@ -345,12 +351,13 @@ class InformationGainFrontierPolicy(BaseAlgorithm):
             if selected is None:
                 self._complete = True
                 return Action.WAIT
-            self._target, self._path, self._last_gain, self._last_score = selected
+            self._target, path, self._last_gain, self._last_score = selected
+            self._path = deque(path)
             self._path_version = observation.known_map_version
             self._targets_selected += 1
 
         if self._path and len(self._path) > 1 and self._path[1] == current:
-            self._path = self._path[1:]
+            self._path.popleft()
         elif self._path and self._path[0] != current:
             self._path = None
 
@@ -359,7 +366,7 @@ class InformationGainFrontierPolicy(BaseAlgorithm):
             or len(self._path) < 2
             or self._path_version != observation.known_map_version
         ):
-            self._path = known_free_shortest_path(
+            path = known_free_shortest_path(
                 index.free_cells,
                 current,
                 self._target,
@@ -367,6 +374,7 @@ class InformationGainFrontierPolicy(BaseAlgorithm):
                 self.handedness,
             )
             self._path_version = observation.known_map_version
+            self._path = deque(path) if path is not None else None
             self._path_replans += 1
 
         if self._path is None or len(self._path) < 2:
@@ -375,7 +383,8 @@ class InformationGainFrontierPolicy(BaseAlgorithm):
             if selected is None:
                 self._complete = True
                 return Action.WAIT
-            self._target, self._path, self._last_gain, self._last_score = selected
+            self._target, path, self._last_gain, self._last_score = selected
+            self._path = deque(path)
             self._path_version = observation.known_map_version
             self._targets_selected += 1
             if len(self._path) < 2:

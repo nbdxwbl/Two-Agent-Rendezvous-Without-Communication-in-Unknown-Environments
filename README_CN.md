@@ -9,6 +9,7 @@
 | `dfs` | 原始左右优先 DFS | `handedness` |
 | `short_dfs` | DFS 结合已知地图 BFS 最短回溯 | `handedness` |
 | `cut_dfs` | `short_dfs` + 严格封闭区域剪枝 + BFS 最短出口撤离 | `handedness` |
+| `FBE-BT` | 前沿探索与轨迹衰减回溯（v2.0：目标保持与离散导航修复） | `meters_per_cell` (1.5) |
 | `edge` | `cut_dfs` + 最近已知外围入口 BFS + 外围贴墙保底 | `handedness` |
 | `explore_edge` | `edge` + 空旷区域直行 + 已探索区域边界跟随 | `handedness` |
 | `away` | `explore_edge` + 每次局部探索决策统计前方/左侧/右侧三行的已探索 FREE 格数量；数量越少优先级越高，最低数量并列时沿用 ExploreEdge；BFS 回退/撤离与 Edge 外圈保底期间不检测 | `handedness` |

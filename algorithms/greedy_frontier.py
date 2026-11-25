@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections import deque
+
 from maps.base_map import Position
 from simulation.records import Action, AgentObservation
 from algorithms.base_algorithm import BaseAlgorithm
@@ -39,7 +41,7 @@ class GreedyFrontierExplorationPolicy(BaseAlgorithm):
         self.initial_heading = sample_initial_heading(seed)
         self._heading = self.initial_heading
         self._target: Position | None = None
-        self._path: list[Position] | None = None
+        self._path: deque[Position] | None = None
         self._path_version = -1
         self._resolved_frontiers: set[Position] = set()
         self._map_index = PrivateKnownMapIndex()
@@ -82,6 +84,8 @@ class GreedyFrontierExplorationPolicy(BaseAlgorithm):
     ) -> tuple[Position, list[Position]] | None:
         current = observation.position
         index = self._map_index.update(observation)
+        if not index.frontier_gain:
+            return None
         path = known_free_bfs_first_frontier(
             index.free_cells,
             index.frontier_gain,
@@ -117,7 +121,8 @@ class GreedyFrontierExplorationPolicy(BaseAlgorithm):
             if selected is None:
                 self._complete = True
                 return Action.WAIT
-            self._target, self._path = selected
+            self._target, path = selected
+            self._path = deque(path)
             self._path_version = observation.known_map_version
             self._targets_selected += 1
 
@@ -125,7 +130,7 @@ class GreedyFrontierExplorationPolicy(BaseAlgorithm):
         # its origin after each successful move; replan only after new cells
         # are learned or the observed position no longer matches the route.
         if self._path and len(self._path) > 1 and self._path[1] == current:
-            self._path = self._path[1:]
+            self._path.popleft()
         elif self._path and self._path[0] != current:
             self._path = None
 
@@ -134,7 +139,7 @@ class GreedyFrontierExplorationPolicy(BaseAlgorithm):
             or not self._path
             or self._path_version != observation.known_map_version
         ):
-            self._path = known_free_shortest_path(
+            path = known_free_shortest_path(
                 index.free_cells,
                 current,
                 self._target,
@@ -142,6 +147,7 @@ class GreedyFrontierExplorationPolicy(BaseAlgorithm):
                 self.handedness,
             )
             self._path_version = observation.known_map_version
+            self._path = deque(path) if path is not None else None
             self._path_replans += 1
 
         if self._path is None or len(self._path) < 2:
@@ -152,7 +158,8 @@ class GreedyFrontierExplorationPolicy(BaseAlgorithm):
             if selected is None:
                 self._complete = True
                 return Action.WAIT
-            self._target, self._path = selected
+            self._target, path = selected
+            self._path = deque(path)
             self._path_version = observation.known_map_version
             self._targets_selected += 1
             if len(self._path) < 2:

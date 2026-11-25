@@ -27,6 +27,10 @@ class Environment:
         map_id: str | None = None,
     ) -> None:
         self._grid_map = grid_map
+        self._cell_cache = {}
+        self._cached_grid = None
+        self._cross_cache = {}
+        self._binary_terrain = type(self) is Environment and type(grid_map) is GridMap
         self.map_source = map_source
         self.map_id = map_id or str(grid_map.metadata.get("name", "unnamed_map"))
 
@@ -50,8 +54,6 @@ class Environment:
         return self._grid_map.is_in_bounds(position)
 
     def cell_state(self, position: Position) -> CellState:
-        if not self.is_in_bounds(position):
-            return CellState.OBSTACLE
         return CellState.FREE if self._grid_map.is_free(position) else CellState.OBSTACLE
 
     def is_traversable(self, position: Position) -> bool:
@@ -72,10 +74,44 @@ class Environment:
             raise ValueError(f"Cannot observe from a non-traversable position: {position}")
 
         x, y = position
-        cells = tuple(
-            ObservationCell((x + dx, y + dy), self.cell_state((x + dx, y + dy)))
-            for dx, dy in OBSERVATION_OFFSETS
-        )
+        grid = self._grid_map.grid
+        if grid is not self._cached_grid:
+            self._cell_cache.clear()
+            self._cross_cache.clear()
+            self._cached_grid = grid if self._grid_map.has_immutable_storage else None
+        if self._cached_grid is not None:
+            # Adjacent observation crosses overlap. Reuse frozen cell records
+            # within a bounded window, while timestamps stay observation-local.
+            previous = self._cross_cache.get(position)
+            if previous is not None:
+                return LocalObservation(observer_id, step, position, previous)
+            height, width = grid.shape
+            cache = self._cell_cache
+            if len(cache) >= 8192:
+                cache.clear()
+            observed = []
+            for dx, dy in OBSERVATION_OFFSETS:
+                neighbor = (x + dx, y + dy)
+                cell = cache.get(neighbor)
+                if cell is None:
+                    if self._binary_terrain:
+                        nx, ny = neighbor
+                        free = 0 <= nx < width and 0 <= ny < height and not grid[ny, nx]
+                        state = CellState.FREE if free else CellState.OBSTACLE
+                    else:
+                        state = self.cell_state(neighbor)
+                    cell = ObservationCell(neighbor, state)
+                    cache[neighbor] = cell
+                observed.append(cell)
+            cells = tuple(observed)
+            if len(self._cross_cache) >= 2048:
+                self._cross_cache.clear()
+            self._cross_cache[position] = cells
+        else:
+            cells = tuple(
+                ObservationCell((x + dx, y + dy), self.cell_state((x + dx, y + dy)))
+                for dx, dy in OBSERVATION_OFFSETS
+            )
         return LocalObservation(
             observer_id=observer_id,
             step=step,
