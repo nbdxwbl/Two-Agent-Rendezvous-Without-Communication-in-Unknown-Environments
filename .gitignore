@@ -1,38 +1,12 @@
-# Python bytecode and caches
+.idea/
+.venv/
+**/.venv/
 __pycache__/
 *.py[cod]
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
-
-# Virtual environments
-.venv/
-venv/
-env/
-
-# PyCharm local state
-.idea/workspace.xml
-.idea/shelf/
-.idea/httpRequests/
-
-# Logs and temporary files
-*.log
-*.tmp
-.DS_Store
-Thumbs.db
-
-# Generated maps and experiment results
-maps/generated/*
-!maps/generated/.gitkeep
-results/experiments/*
-!results/experiments/.gitkeep
-results/tmp/*
-!results/tmp/.gitkeep
-results/batch_summaries
-
-# Final lightweight verification outputs
-results/verification/*
-!results/verification/README.md
-
-# Local IDE state
-.idea/
+build/
+**/build/
+dist/
+**/dist/
