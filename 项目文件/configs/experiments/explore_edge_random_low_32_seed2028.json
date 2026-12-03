@@ -1,0 +1,40 @@
+{
+  "experiment_name": "random_low_32_explore_edge_v2_0_R_up_explore_edge_L_down_seed2028",
+  "map": {
+    "source": "movingai",
+    "map_name": "random_low_32.map",
+    "category": "random"
+  },
+  "scenario": {
+    "start_seed": 2028,
+    "require_distinct_starts": true,
+    "require_same_component": true,
+    "connectivity": 4,
+    "agent_a_start": null,
+    "agent_b_start": null
+  },
+  "algorithms": {
+    "agent_a": {
+      "name": "explore_edge",
+      "handedness": "right"
+    },
+    "agent_b": {
+      "name": "explore_edge",
+      "handedness": "left"
+    }
+  },
+  "simulation": {
+    "max_steps": "2n",
+    "algorithm_seed": 2028
+  },
+  "visualization": {
+    "mode": "headless",
+    "interval_ms": 180
+  },
+  "recording": {
+    "flush_every_steps": 256
+  },
+  "output": {
+    "root_dir": "results/experiments"
+  }
+}

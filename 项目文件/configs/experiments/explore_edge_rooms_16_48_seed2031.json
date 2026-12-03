@@ -1,0 +1,40 @@
+{
+  "experiment_name": "rooms_16_48_explore_edge_R_up_explore_edge_L_down_seed2031_v2_0",
+  "map": {
+    "source": "movingai",
+    "map_name": "rooms_16_48.map",
+    "category": "rooms"
+  },
+  "scenario": {
+    "start_seed": 2031,
+    "require_distinct_starts": true,
+    "require_same_component": true,
+    "connectivity": 4,
+    "agent_a_start": null,
+    "agent_b_start": null
+  },
+  "algorithms": {
+    "agent_a": {
+      "name": "explore_edge",
+      "handedness": "right"
+    },
+    "agent_b": {
+      "name": "explore_edge",
+      "handedness": "left"
+    }
+  },
+  "simulation": {
+    "max_steps": "2n",
+    "algorithm_seed": 2031
+  },
+  "visualization": {
+    "mode": "headless",
+    "interval_ms": 180
+  },
+  "recording": {
+    "flush_every_steps": 256
+  },
+  "output": {
+    "root_dir": "results/experiments"
+  }
+}

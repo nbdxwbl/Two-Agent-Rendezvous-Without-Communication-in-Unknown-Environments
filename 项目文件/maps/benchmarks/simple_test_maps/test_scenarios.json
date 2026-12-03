@@ -1,0 +1,198 @@
+[
+  {
+    "scenario_id": "S01_initial_same_cell",
+    "map_id": "open_w5_h5",
+    "agents": {
+      "A_start": [
+        2,
+        2
+      ],
+      "B_start": [
+        2,
+        2
+      ]
+    },
+    "purpose": "验证初始时刻同格是否立即判定汇合。",
+    "expected_check": "若研究定义将初始同格视为汇合，应在第 0 步判定；此场景用于验证判定时机。"
+  },
+  {
+    "scenario_id": "S02_unique_random_spawn",
+    "map_id": "open_w5_h5",
+    "agents": {
+      "initial_positions": "随机选择两个不同的可通行格"
+    },
+    "purpose": "验证随机初始位置在边界内、可通行且互不重合。",
+    "expected_check": "每次生成均应满足地图边界、可通行性和位置唯一性。"
+  },
+  {
+    "scenario_id": "S03_no_two_distinct_cells",
+    "map_id": "single_cell_w1_h1",
+    "agents": {
+      "initial_positions": "要求两个智能体位置不同"
+    },
+    "purpose": "验证初始位置约束无解时的异常处理。",
+    "expected_check": "应明确报告无法生成两个不同位置，不应无限随机重试。"
+  },
+  {
+    "scenario_id": "S04_edge_swap",
+    "map_id": "adjacent_pair_w2_h1",
+    "agents": {
+      "A_start": [
+        0,
+        0
+      ],
+      "B_start": [
+        1,
+        0
+      ]
+    },
+    "actions": {
+      "A_next": [
+        1,
+        0
+      ],
+      "B_next": [
+        0,
+        0
+      ]
+    },
+    "purpose": "区分同格汇合与同一时间步边交换。",
+    "expected_check": "应根据论文明确的汇合定义单独记录 edge-swap，不要自动等同于同格汇合。"
+  },
+  {
+    "scenario_id": "S05_crossing_at_junction",
+    "map_id": "cross_intersection_w7_h7",
+    "agents": {
+      "A_start": [
+        3,
+        1
+      ],
+      "B_start": [
+        1,
+        3
+      ]
+    },
+    "purpose": "测试两个智能体从垂直方向接近中心路口时的同步更新和冲突判定。",
+    "expected_check": "按同步时间步规则检查是否同时申请或进入中心格。"
+  },
+  {
+    "scenario_id": "S06_forced_doorway_path",
+    "map_id": "forced_doorway_w9_h7",
+    "agents": {
+      "start": [
+        1,
+        3
+      ],
+      "goal": [
+        7,
+        3
+      ]
+    },
+    "purpose": "测试基础寻路是否经过唯一门洞。",
+    "expected_check": "四邻域移动下门格为 [4,3]，最短路径长度为 6 条边。"
+  },
+  {
+    "scenario_id": "S07_detour_around_block",
+    "map_id": "central_block_detour_w9_h7",
+    "agents": {
+      "start": [
+        1,
+        3
+      ],
+      "goal": [
+        7,
+        3
+      ]
+    },
+    "purpose": "测试障碍绕行、路径重建和等长路线处理。",
+    "expected_check": "路径不得穿过中央 3×3 障碍；上下绕行均可。"
+  },
+  {
+    "scenario_id": "S08_frontier_branches",
+    "map_id": "t_junction_w7_h7",
+    "agents": {
+      "start": [
+        3,
+        3
+      ]
+    },
+    "purpose": "测试 T 形交汇处的前沿候选生成和分支选择。",
+    "expected_check": "在相应观测范围和已知地图状态下，检查三个方向的未探索边界是否被识别。"
+  },
+  {
+    "scenario_id": "S09_frontier_dead_ends",
+    "map_id": "branching_tree_w11_h9",
+    "agents": {
+      "start": [
+        5,
+        3
+      ]
+    },
+    "purpose": "测试多分支探索、死胡同识别、回退和重复访问控制。",
+    "expected_check": "可通行区域均在同一连通分量中；检查分支是否最终被覆盖。"
+  },
+  {
+    "scenario_id": "S10_loop_alternative_routes",
+    "map_id": "loop_two_routes_w11_h9",
+    "agents": {
+      "start": [
+        1,
+        4
+      ],
+      "goal": [
+        9,
+        4
+      ]
+    },
+    "purpose": "测试环路中的重复访问控制及两条等长替代路线。",
+    "expected_check": "上下两侧均可连通；算法应避免因环路反复访问而不终止。"
+  },
+  {
+    "scenario_id": "S11_disconnected_components",
+    "map_id": "disconnected_rooms_w11_h7",
+    "agents": {
+      "A_start": [
+        2,
+        3
+      ],
+      "B_start": [
+        8,
+        3
+      ]
+    },
+    "purpose": "测试不同连通分量之间的不可达判断。",
+    "expected_check": "四邻域下两个位置不连通；仿真应按预设规则报告不可汇合或不可达。"
+  },
+  {
+    "scenario_id": "S12_bottleneck_and_passing_bay",
+    "map_id": "corridor_with_passing_bay_w11_h5",
+    "agents": {
+      "A_start": [
+        1,
+        1
+      ],
+      "B_start": [
+        9,
+        1
+      ]
+    },
+    "purpose": "测试狭窄通道中借助侧向空间会车或避让。",
+    "expected_check": "检查移动冲突处理是否允许使用侧向扩展区域。"
+  },
+  {
+    "scenario_id": "S13_eight_cell_ring_heading",
+    "map_id": "eight_cell_ring_w3_h3",
+    "agents": {
+      "A_start": [
+        1,
+        0
+      ],
+      "B_start": [
+        1,
+        2
+      ]
+    },
+    "purpose": "验证初始朝向对双智能体左右优先 DFS/BFS 汇合结果的影响。",
+    "expected_check": "A 左优先、B 右优先且初始朝向均为 up 时，可能沿环同向完成遍历后仍未汇合；保持起点不变，将 B 初始朝向改为 down，可作为反向运动校准对照。"
+  }
+]

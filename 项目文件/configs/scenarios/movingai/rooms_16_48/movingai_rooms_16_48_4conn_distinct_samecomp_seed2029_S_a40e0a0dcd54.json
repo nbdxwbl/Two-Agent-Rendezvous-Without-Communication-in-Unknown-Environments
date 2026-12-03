@@ -1,0 +1,27 @@
+{
+  "scenario_id": "S_a40e0a0dcd54",
+  "map_id": "rooms_16_48",
+  "map_source": "movingai",
+  "map_path": "maps/benchmarks/movingai/rooms/rooms_16_48.map",
+  "map_fingerprint": "d678bade128354e1d47949bdb46ef7672d76b932d33023ff59fa129014baea2c",
+  "map_width": 48,
+  "map_height": 48,
+  "free_cell_count": 2036,
+  "blocked_cell_count": 268,
+  "agent_a_start": [
+    38,
+    23
+  ],
+  "agent_b_start": [
+    15,
+    28
+  ],
+  "start_seed": 2029,
+  "map_seed": null,
+  "connectivity": 4,
+  "require_distinct_starts": true,
+  "require_same_component": true,
+  "sampling_policy": "uniform_component_then_uniform_cells",
+  "schema_version": 1,
+  "notes": "Generated or loaded by the unified experiment configuration."
+}

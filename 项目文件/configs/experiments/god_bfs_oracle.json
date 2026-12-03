@@ -1,0 +1,38 @@
+{
+  "experiment_name": "god_oracle",
+  "map": {
+    "source": "movingai",
+    "map_name": "maze_corridor1_32.map",
+    "category": "maze"
+  },
+  "scenario": {
+    "start_seed": 2026,
+    "require_distinct_starts": true,
+    "require_same_component": true,
+    "connectivity": 4,
+    "agent_a_start": null,
+    "agent_b_start": null
+  },
+  "algorithms": {
+    "agent_a": {
+      "name": "god"
+    },
+    "agent_b": {
+      "name": "god"
+    }
+  },
+  "simulation": {
+    "max_steps": "2n",
+    "algorithm_seed": 2026
+  },
+  "visualization": {
+    "mode": "headless",
+    "interval_ms": 180
+  },
+  "recording": {
+    "flush_every_steps": 256
+  },
+  "output": {
+    "root_dir": "results/experiments"
+  }
+}
